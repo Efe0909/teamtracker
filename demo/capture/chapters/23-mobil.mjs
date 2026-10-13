@@ -13,7 +13,7 @@ export default {
   title: "Mobil uygulama: sahada telefonla",
   persona: "Kaan Demir",
   role: "Etkinlik koordinatörü",
-  intro: "Atölyeye iki gün kala Kaan sahada, telefonuyla çalışıyor: eylemlerine bakıyor, etkinliğin adımlarını işaretliyor, sohbete yazıyor ve fotoğraf paylaşıyor.",
+  intro: "Atölye hazırlığı için Kaan sahada, telefonuyla çalışıyor: eylemlerine bakıyor, etkinliğin adımlarını işaretliyor, sohbete yazıyor ve fotoğraf paylaşıyor.",
 
   async run({ R, open }) {
     const { page } = await open("Kaan Demir", { host: "app", mobile: true });
@@ -130,12 +130,12 @@ export default {
     await chooser.setFiles({ name: "kurulum.png", mimeType: "image/png", buffer: readFileSync(PHOTO) });
     const flow = dlg(page, "Fotoğraf gönder");
     await flow.waitFor();
-    await flow.getByLabel("Açıklama").fill("Salon yerleşimi kuruldu, kayıt masası girişin solunda.");
+    await flow.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Salon yerleşimi kuruldu, kayıt masası girişin solunda.");
     await R.step(page, {
       id: "mobil-foto",
       title: "Önizleme ve açıklama",
       text: "Seçtiğin fotoğrafın **önizlemesi** gelir; istersen **açıklama** yaz. Aşağı kaydırınca fotoğrafı göndereceğin konuşmalar listelenir.",
-      target: [flow.getByRole("img", { name: "Gönderilecek fotoğraf" }), flow.getByLabel("Açıklama")],
+      target: [flow.getByRole("img", { name: "Gönderilecek fotoğraf" }), flow.getByRole("textbox", { name: "Açıklama", exact: true })],
       click: false,
     });
     const target = flow.getByRole("checkbox", { name: new RegExp(EVENT) });

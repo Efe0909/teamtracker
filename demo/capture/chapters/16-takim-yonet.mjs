@@ -5,10 +5,10 @@ import { btn, chip, dact, dlg, nav, opt } from "../ui.mjs";
 
 export default {
   id: "takim-yonet",
-  title: "Takım kur, üye ve birim ekle",
+  title: "Takım kur, üye ve konu ekle",
   persona: "Ayşe Çelik",
   role: "Takım yöneticisi",
-  intro: "Ekip sponsor görüşmeleri için yeni bir takım kuruyor. Takım yönetme yetkisi olan Ayşe takımı açıyor, üyeleri rolleriyle ekliyor ve çalıştığı birimi bağlıyor.",
+  intro: "Ekip sponsor görüşmeleri için yeni bir takım kuruyor. Takım yönetme yetkisi olan Ayşe takımı açıyor, üyeleri rolleriyle ekliyor ve çalıştığı konuyu bağlıyor.",
 
   async run({ R, open }) {
     const { page } = await open("Ayşe Çelik");
@@ -24,7 +24,7 @@ export default {
     });
     const d = dlg(page, "Yeni takım");
     await d.getByLabel("Ad", { exact: true }).fill("Sponsorluk");
-    await d.getByLabel("Açıklama").fill("Sponsor adaylarını bulur, teklif mektuplarını hazırlar ve görüşmeleri takip eder.");
+    await d.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Sponsor adaylarını bulur, teklif mektuplarını hazırlar ve görüşmeleri takip eder.");
     await d.getByRole("radiogroup", { name: "Renk" }).getByRole("radio").nth(4).click();
     await R.step(page, {
       id: "ty-form",
@@ -104,20 +104,20 @@ export default {
 
     // --- birim --------------------------------------------------------------
     const nodes = page.locator('section[aria-labelledby="w-nodes"]');
-    const nodePencil = nodes.getByRole("button", { name: "Çalıştığı birimler düzenle" });
+    const nodePencil = nodes.getByRole("button", { name: "Çalıştığı konular düzenle" });
     await R.step(page, {
       id: "ty-birim",
-      title: "Takımın çalıştığı birimi bağla",
-      text: "**Çalıştığı birimler** kutusu, takımı birim ağacının bir dalına bağlar (bir takım birden çok birimde çalışabilir). Bağlanan birim takım kartında ve Veri yönetimi'nde görünür; kayıtlar etkilenmez.",
+      title: "Takımın çalıştığı konuyu bağla",
+      text: "**Çalıştığı konular** kutusu, takımı konu ağacının bir dalına bağlar (bir takım birden çok konuda çalışabilir). Bağlanan konu takım kartında ve Veri yönetimi'nde görünür; kayıtlar etkilenmez.",
       target: nodePencil,
       hover: nodes,
       act: () => nodePencil.click(),
     });
-    const link = nodes.getByRole("button", { name: /^Birime bağla:/ });
+    const link = nodes.getByRole("button", { name: /^Konuya bağla:/ });
     await R.step(page, {
       id: "ty-birim-ac",
-      title: "Birime bağla…",
-      text: "Birim ağacı açılır; aramayla bulup seç.",
+      title: "Konuya bağla…",
+      text: "Konu ağacı açılır; aramayla bulup seç.",
       target: link,
       act: () => link.click(),
     });
@@ -125,14 +125,14 @@ export default {
     await R.step(page, {
       id: "ty-birim-sec",
       title: "Malzeme ve Kaynak Planlama",
-      text: "Sponsorluk işleri malzeme ve kaynak planıyla ilgili: o birimi seç. Bağlantı hemen kurulur.",
+      text: "Sponsorluk işleri malzeme ve kaynak planıyla ilgili: o konuyu seç. Bağlantı hemen kurulur.",
       target: opt(page, /Malzeme ve Kaynak Planlama/).first(),
       act: () => opt(page, /Malzeme ve Kaynak Planlama/).first().click(),
     });
     await R.step(page, {
       id: "ty-sonuc",
       title: "Takım hazır",
-      text: "Takımın üyesi ve birimi var; artık kayıtlar bu takıma atanabilir, duvar da kullanıma hazır.",
+      text: "Takımın üyesi ve konusu var; artık kayıtlar bu takıma atanabilir, duvar da kullanıma hazır.",
       target: [members, nodes],
       click: false,
     });

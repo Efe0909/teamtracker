@@ -53,16 +53,17 @@ export default {
     await card.getByLabel("Bitiş saati").fill("14:00");
     await card.getByLabel("Danışman / Konuşmacı").fill("Can Özdemir (Teknik Atölye)");
     await card.getByLabel("Katılımcı yaş grubu").fill("18-24");
-    await card.getByLabel("Kazanımlar").fill("Katılımcılar Arduino ile sensör okuyup röle sürebilir ve basit bir akıllı ev devresi kurabilir hale gelir.");
+    await card.getByRole("checkbox", { name: "Teknik beceri geliştirme", exact: true }).check();
+    await card.getByLabel("Listede olmayan kazanımlar (serbest metin)").fill("Katılımcılar Arduino ile sensör okuyup röle sürebilir ve basit bir akıllı ev devresi kurabilir hale gelir.");
     await R.step(page, {
       id: "otf-alanlar",
       title: "Etkinliğe özel alanları güncelle",
-      text: "Üstteki gri kutu etkinlikten gelir (ad, tarih, saat, yer, kişi sayısı); onlar burada değişmez. **Amaç**, **bitiş saati**, **danışman**, **yaş grubu** ve **kazanımlar**'ı bu etkinliğe göre yaz.",
+      text: "Üstteki gri kutu etkinlikten gelir (ad, tarih, saat, yer, kişi sayısı); onlar burada değişmez. **Amaç**, **bitiş saati**, **danışman**, **yaş grubu** ve **kazanımlar**ı bu etkinliğe göre seç. Listede olmayanları serbest metne yaz.",
       target: [
         card.getByLabel("Etkinliğin amacı, içeriği"),
         card.getByLabel("Bitiş saati"),
         card.getByLabel("Danışman / Konuşmacı"),
-        card.getByLabel("Kazanımlar"),
+        card.getByRole("group", { name: "Kazanımlar", exact: true }),
       ],
       click: false,
     });

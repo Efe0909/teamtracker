@@ -74,10 +74,10 @@ export default {
 
     await R.step(page, {
       id: "gorevler-birim",
-      title: "Birime göre süz",
-      text: "**Birim** çipi birim ağacını açar. Kayıtlar ağaçtaki yerlerine göre süzülür.",
-      target: chip(page, "Birim"),
-      act: () => chip(page, "Birim").click(),
+      title: "Konuya göre süz",
+      text: "**Konu** çipi konu ağacını açar. Kayıtlar ağaçtaki yerlerine göre süzülür.",
+      target: chip(page, "Konu"),
+      act: () => chip(page, "Konu").click(),
     });
 
     await R.step(page, {
@@ -92,16 +92,16 @@ export default {
     await R.step(page, {
       id: "gorevler-birim-ara",
       title: "Yazdıkça daralır",
-      text: "“mekan” yazınca yalnız eşleşen birim ve üstündeki dallar kalır. **Mekan ve Yer Seçimi**'ni seç.",
+      text: "“mekan” yazınca yalnız eşleşen konu ve üstündeki dallar kalır. **Mekan ve Yer Seçimi**'ni seç.",
       target: page.getByRole("option", { name: /Mekan ve Yer Seçimi/ }).first(),
       act: () => page.getByRole("option", { name: /Mekan ve Yer Seçimi/ }).first().click(),
     });
 
     await R.step(page, {
       id: "gorevler-birim-sonuc",
-      title: "Birim filtresi uygulandı",
-      text: "Tablo yalnızca o birimdeki kayıtları gösterir. Çipin yanındaki **×** yalnız birim süzgecini kaldırır, **Temizle** hepsini.",
-      target: [chip(page, "Birim"), page.locator("table tbody")],
+      title: "Konu filtresi uygulandı",
+      text: "Tablo yalnızca o konudaki kayıtları gösterir. Çipin yanındaki **×** yalnız konu süzgecini kaldırır, **Temizle** hepsini.",
+      target: [chip(page, "Konu"), page.locator("table tbody")],
       click: false,
     });
     await btn(page, "Temizle").click();

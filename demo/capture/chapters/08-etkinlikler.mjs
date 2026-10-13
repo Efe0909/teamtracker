@@ -1,6 +1,6 @@
 // Bolum 8: Etkinlikler — sekmeler, suzgec, takvim rayi. Kisi: Kaan.
 
-import { HOSTS } from "../lib.mjs";
+import { HOSTS, workshopOffset } from "../lib.mjs";
 import { chip, nav, opt, tab } from "../ui.mjs";
 
 export default {
@@ -93,7 +93,10 @@ export default {
     await page.getByRole("button", { name: "Temizle" }).click();
 
     // --- takvim rayi --------------------------------------------------------
-    const day = page.getByRole("complementary", { name: "Takvim" }).getByRole("link", { name: /^17/ }).first();
+    const rail = page.getByRole("complementary", { name: "Takvim" });
+    const n = new Date(Date.now() + workshopOffset() * 86400000).getUTCDate();
+    const day = rail.getByRole("link", { name: new RegExp(`^${n}\\s*:\\s*Arduino ile Akıllı Ev Atölyesi$`) });
+    for (let i = 0; i < 2 && await day.count() === 0; i++) await rail.getByRole("button", { name: "Sonraki ay", exact: true }).click();
     await R.step(page, {
       id: "etk-takvim",
       title: "Takvimdeki noktaya tıkla",

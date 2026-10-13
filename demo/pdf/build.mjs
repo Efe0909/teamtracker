@@ -16,7 +16,10 @@ const here = dirname(fileURLToPath(import.meta.url));
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 const dir = resolve(arg("dir", join(here, "..", "guide")));
 const name = arg("name", "EkipTakip-Rehber");
-const { steps, chapters } = JSON.parse(readFileSync(join(dir, "steps.json"), "utf8"));
+const { steps, chapters, failures = [] } = JSON.parse(readFileSync(join(dir, "steps.json"), "utf8"));
+
+if (failures.length > 0) throw new Error(`Yakalama tamamlanmadı: ${failures.map((f) => f.chapter).join(", ")}`);
+if (chapters.some((c) => c.steps === 0)) throw new Error("Boş bölümden rehber üretilemez");
 
 // --- temiz tohum verisi (veritabani anlik goruntusu) ------------------------------------------
 const SNAP = process.env.SNAP_PSQL ?? "PGPASSWORD=ekiptakip psql -h 127.0.0.1 -U ekiptakip -d ekiptakip_demo_snap";
@@ -55,6 +58,10 @@ const eventTypes = rows(`
 const locations = rows(`select name, coalesce(description, '') from nodes
   where parent_id = (select id from nodes where key = 'event_locations') and is_active order by sort_order, name`)
   .map(([nm, desc]) => ({ name: nm, desc }));
+
+const outcomes = rows(`select name, coalesce(description, '') from nodes
+  where parent_id = (select id from nodes where key = 'event_outcomes') and is_active order by sort_order, name`)
+  .map(([name, desc]) => ({ name, desc }));
 
 const people = rows(`
   select u.name, coalesce(u.nickname, ''), coalesce(u.color, '#6e56cf'), u.is_admin,
@@ -196,6 +203,7 @@ plan.push({ type: "howto" });
 plan.push({ type: "cast" });
 plan.push({ type: "tree" });
 plan.push({ type: "units" });
+plan.push({ type: "outcomes" });
 plan.push({ type: "lists" });
 plan.push({ type: "contents" });
 chapters.forEach((c, i) => {
@@ -250,8 +258,8 @@ function render(p, page) {
     case "tree": {
       const prefix = (d) => (d === 0 ? "" : "    |" + "   |".repeat(d - 1));
       const text = units.map((u) => `${prefix(u.depth)}${u.name}(${u.type})`).join("\n");
-      return `<section class="slide plain"><h1>Birim ağacı: işin haritası</h1>
-      <p class="lead2">Her kayıt, ağaçtaki bir birime bağlanır. Rehberdeki örnek kulüp yalnız <b>Etkinlik</b> dalını kullanır: bir hücre, üç makine ve altlarında görevler ile adımlar.</p>
+      return `<section class="slide plain"><h1>Konu ağacı: işin haritası</h1>
+      <p class="lead2">Her kayıt, ağaçtaki bir konuya bağlanır. Rehberdeki örnek kulüp yalnız <b>Etkinlik</b> dalını kullanır: bir hücre, üç makine ve altlarında görevler ile adımlar.</p>
       <div class="treeBox"><pre>${esc(text)}</pre>
         <div class="typeKey"><h3>Düğüm türleri</h3>
           <p><b>Cell</b> ana hücre: kendisi ve altındaki dal operasyonel kapsamdır.</p><p><b>Makine</b> girdisi ve çıktısı olan atomik iş birimi.</p>
@@ -259,9 +267,15 @@ function render(p, page) {
           <p class="fine">Ağaç <b>Veri yönetimi → Birimler</b> altında düzenlenir (bölüm 20).</p></div></div>
       ${footer(page, "Giriş")}</section>`;
     }
+    case "outcomes":
+      return `<section class="slide plain"><h1>Etkinlik kazanımları</h1>
+        <p class="lead2">OTF formunda listeden seçilir. Listede olmayan kazanımlar ayrıca yazılabilir.</p>
+        <table class="tbl"><thead><tr><th>Kazanım</th><th>Açıklama</th></tr></thead><tbody>
+        ${outcomes.map((o) => `<tr><td>${esc(o.name)}</td><td>${esc(o.desc)}</td></tr>`).join("")}
+        </tbody></table>${footer(page, "Referans")}</section>`;
     case "units":
-      return `<section class="slide plain"><h1>Birimler ve açıklamaları</h1>
-      <table class="tbl units"><thead><tr><th>Birim</th><th>Tür</th><th>Ne yapılır?</th></tr></thead><tbody>
+      return `<section class="slide plain"><h1>Konular ve açıklamaları</h1>
+      <table class="tbl units"><thead><tr><th>Konu</th><th>Tür</th><th>Ne yapılır?</th></tr></thead><tbody>
       ${units.map((u) => `<tr><td style="padding-left:${14 + u.depth * 26}px"><b>${esc(u.name)}</b></td><td><span class="chip">${esc(u.type)}</span></td><td>${esc(u.desc)}</td></tr>`).join("")}
       </tbody></table>${footer(page, "Giriş")}</section>`;
     case "lists":
@@ -313,7 +327,7 @@ function render(p, page) {
           ["30", "Kısa metin kabul edilmez", "Kayıt başlığı en az **5**, açıklama ve kapanış notu en az **30** karakter olmalı; sayaç altta görünür."],
           ["✓", "Açık eylem varken kapanmaz", "Kaydı kapatmadan önce eylemlerini bitir; durum listesinde “Kapandı” yanında kaç açık eylem kaldığı yazar."],
           ["3", "OTF: 3 iş günü kuralı", "Etkinlik formu SEB'e en geç etkinlikten **3 iş günü** önce gitmeli; son gün etkinlik sayfasında hesaplanır."],
-          ["⏻", "Silme, pasifleştir", "Birim, tür ve yerleri silmek yerine **pasifleştir**: geçmiş kayıtlar adını göstermeye devam eder."],
+          ["⏻", "Silme, pasifleştir", "Konu, tür ve yerleri silmek yerine **pasifleştir**: geçmiş kayıtlar adını göstermeye devam eder."],
           ["👥", "Takım = düzenleme yetkisi", "Takım üyesi, o takıma bağlı kaydı düzenleyebilir. Takımdaki lider/mentor/üye rolü yetki vermez."],
           ["🔗", "Filtreler adreste", "Görevler ve Etkinlikler'deki filtreler adres çubuğuna yazılır; adresi paylaşınca aynı görünüm açılır."],
           ["📱", "Telefonda", "**app.** adresini ana ekrana ekle: uygulama gibi açılır; fotoğrafı doğrudan sohbete gönderebilirsin."],
@@ -465,15 +479,17 @@ function guideMd() {
   out.push("Demo verisiyle hazırlanmış, adım adım ekran rehberi. Adlar, e-postalar ve kayıtlar kurgudur. PDF sürümü: `" + name + ".pdf`.\n");
   out.push("## İçindekiler\n");
   chapters.forEach((c, i) => out.push(`${i + 1}. [${c.title}](#bolum-${i + 1}) — ${c.persona}, ${byChapter.get(c.id).length} adım`));
-  out.push("\n## Birim ağacı\n");
+  out.push("\n## Konu ağacı\n");
   const prefix = (d) => (d === 0 ? "" : "    |" + "   |".repeat(d - 1));
   out.push("```\n" + units.map((u) => `${prefix(u.depth)}${u.name}(${u.type})`).join("\n") + "\n```\n");
-  out.push("| Birim | Tür | Ne yapılır? |\n|---|---|---|");
+  out.push("| Konu | Tür | Ne yapılır? |\n|---|---|---|");
   units.forEach((u) => out.push(`| ${"&nbsp;&nbsp;".repeat(u.depth)}**${u.name}** | ${u.type} | ${u.desc} |`));
   out.push("\n## Etkinlik türleri\n\n| Tür | Açıklama | Adımlar | Widget'lar |\n|---|---|---|---|");
   eventTypes.forEach((t) => out.push(`| **${t.name}** | ${t.desc} | ${t.steps || "—"} | ${t.widgets || "—"} |`));
   out.push("\n## Etkinlik yerleri\n\n| Yer | Açıklama |\n|---|---|");
   locations.forEach((l) => out.push(`| **${l.name}** | ${l.desc} |`));
+  out.push("\n## Etkinlik kazanımları\n\n| Kazanım | Açıklama |\n|---|---|");
+  outcomes.forEach((o) => out.push(`| **${o.name}** | ${o.desc} |`));
   chapters.forEach((c, i) => {
     out.push(`\n<a id="bolum-${i + 1}"></a>\n## ${i + 1}. ${c.title}\n`);
     out.push(`*${c.persona} — ${c.role}.* ${c.intro}\n`);

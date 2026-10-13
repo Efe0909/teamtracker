@@ -19,11 +19,23 @@ DB=${DEMO_DB:-ekiptakip_demo}
 HOSTPG=${PGHOST:-127.0.0.1}
 export PGPASSWORD=${PGPASSWORD:-ekiptakip}
 PG="psql -h $HOSTPG -U ekiptakip -X -q"
+case "$DB" in *demo*) ;; *) echo "red: DEMO_DB demo içermeli"; exit 1 ;; esac
+case "$HOSTPG" in 127.0.0.1|localhost|::1) ;; *) echo "red: Postgres yerel olmalı"; exit 1 ;; esac
 mkdir -p "$OUT/log" "$OUT/media"
 
 # UTC: sqlx baglanti saat dilimini UTC'ye sabitler; tohum ve tarayici da UTC kullanir
 # (bugun/yarin/gecikti her saatte tutarli).
 export TZ=UTC
+# Demo kendi sahte OpenRouter sunucusunu kullanir; gercek anahtari miras almaz.
+STUB_PORT=18101
+export OPENROUTER_API_KEY=stub-key
+export EKIPTAKIP_OPENROUTER_URL=http://127.0.0.1:$STUB_PORT
+start_stub() {
+  [ -n "$(listener "$STUB_PORT")" ] && return 0
+  nohup python3 backend/tools/openrouter_stub.py "$STUB_PORT" >"$OUT/log/stub.log" 2>&1 </dev/null &
+  echo $! >"$OUT/stub.pid"
+}
+
 
 # Surecleri KOMUT SATIRI METNIYLE degil dinledikleri PORTLA buluruz: `pgrep -f` cagiranin
 # kendi kabuguyla da eslesip onu oldurebilir.
@@ -36,6 +48,7 @@ stop_vite() { p=$(vite_pid); [ -n "$p" ] && kill "$p" 2>/dev/null || true; }
 
 start_api() {
   [ -n "$(api_pid)" ] && return 0
+  start_stub
   [ -x backend/target/debug/ekiptakip ] || (cd backend && cargo build -q)
   # Yalniz SURECI arka plana at (cd ile && zincirleme degil): alt kabuk, cagiranin
   # borusunu (`| tail`) acik tutup komutu sonsuza kadar bekletirdi.
@@ -92,7 +105,7 @@ case "${1:-status}" in
     echo "tohumlu duruma donuldu"
     ;;
   up) start_api; start_vite; echo "api :8000, vite :5173" ;;
-  down) stop_api; stop_vite ;;
+  down) stop_api; stop_vite; if [ -f "$OUT/stub.pid" ]; then kill "$(cat "$OUT/stub.pid")" 2>/dev/null || true; fi ;;
   status) echo "api pid=$(api_pid) vite pid=$(vite_pid)" ;;
   *) echo "kullanim: $0 reset|seed|snapshot|restore|up|down|status"; exit 2 ;;
 esac

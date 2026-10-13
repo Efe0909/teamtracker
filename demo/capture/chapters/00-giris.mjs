@@ -40,7 +40,7 @@ export default {
     await R.step(page, {
       id: "panolar-kenar",
       title: "Kenar çubuğu: tüm modüller",
-      text: "Soldaki çubuktan **Görevler**, **Etkinlikler**, **Takımlar**, **Ekip**, **Pillar'lar** ve **Veri yönetimi**'ne geçersin. Takımların ve pillar'ların kısayolları altta; **üye** rozeti hangilerinde olduğunu gösterir.",
+      text: "Soldaki çubuktan **Görevler**, **Etkinlikler**, **Takımlar**, **Ekip**, **Pillar'lar**, **Bildirimler** ve **Veri yönetimi**'ne geçersin. Takımların ve pillar'ların kısayolları altta; **üye** rozeti hangilerinde olduğunu gösterir.",
       target: page.getByRole("navigation", { name: "Ana gezinme" }),
       click: false,
     });

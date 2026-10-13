@@ -26,7 +26,13 @@ const browser = await chromium.launch({
   env: { ...process.env, LANGUAGE: "tr_TR:tr", LC_ALL: "tr_TR.UTF-8", LANG: "tr_TR.UTF-8" },
 });
 const R = new Recorder(out);
-const open = (name, opts) => openUser(browser, name, opts);
+const contexts = new Set();
+const open = async (name, opts) => {
+  const user = await openUser(browser, name, opts);
+  contexts.add(user.ctx);
+  return user;
+};
+const failures = [];
 let failed = 0;
 for (const ch of chapters) {
   if (only.length > 0 && !only.includes(ch.id)) continue;
@@ -35,10 +41,15 @@ for (const ch of chapters) {
     await ch.run({ R, browser, open });
   } catch (e) {
     failed += 1;
+    failures.push({ chapter: ch.id, error: e.message });
     console.error(`  !! ${ch.id}: ${e.message}`);
+  } finally {
+    // Onceki bolumun sekmeleri canli sorgulari tetikleyip sonraki goruntuyu bekletmesin.
+    await Promise.all([...contexts].map((ctx) => ctx.close()));
+    contexts.clear();
   }
 }
-R.write();
+R.write({ failures });
 await browser.close();
 console.log(`\n${R.steps.length} adim -> ${out}`);
 if (failed > 0) process.exit(1);

@@ -46,20 +46,16 @@ export default {
       click: false,
     });
 
-    const quality = tab(page, "Kalite kapısı");
+    await page.goto(`${HOSTS.dashboard}/admin/llm/tasks/quality_gate`, { waitUntil: "networkidle" });
     await R.step(page, {
-      id: "kalite-ac",
-      title: "Kalite kapısı sekmesi",
-      text: "Yalnız yöneticiye görünen **Kalite kapısı**, kayıt, etkinlik ve kapanış notlarının yazı kalitesini tartan modelin sorularını tutar. Kaydedince hemen geçerli olur.",
-      target: quality,
-      act: () => quality.click(),
+      id: "kalite-gorev", title: "Kalite kapısı artık bir LLM görevi",
+      text: "**Veri işleme ve LLM → Modeller ve görevler → Kalite kapısı** model profilini ve deneme alanını açar. Kalite soruları yalnız yöneticiye görünür.",
+      target: page.getByRole("region", { name: "Profil ve ayarlar" }), click: false,
     });
     await R.step(page, {
-      id: "kalite-sorular",
-      title: "Üç soru ve eşik",
-      text: "**Somutluk**, **Bağlam** ve kapanış notu **Gerekçe** soruları: her biri model yönergesi, “evet / hayır” ölçütü ve bir **eşik** içerir. Metin eşiğin altında kalırsa yazana **uyarı** çıkar; “Yine de gönder” ile geçilebilir.",
-      target: page.locator("fieldset").first(),
-      click: false,
+      id: "kalite-sorular", title: "Üç soru ve eşik",
+      text: "**Somutluk**, **Bağlam** ve **Gerekçe** sorularının yönergeleri ve eşikleri burada tutulur. Eşiğin altında kalan metin uyarı alır; kullanıcı **Yine de gönder** ile ilerleyebilir.",
+      target: page.getByRole("region", { name: "Kalite soruları" }), click: false,
     });
   },
 };

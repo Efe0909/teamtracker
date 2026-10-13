@@ -1,19 +1,10 @@
 // Demo gorselleri: afis (iki surum), butce tablosu, salon yerlesimi. HTML -> PNG (Chromium).
 // Gercek fotograf yok; hepsi kurgusal cizim. Kullanim: node demo/seed/make_images.mjs <cikti-dizini>
 
-import { createRequire } from "node:module";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { execSync } from "node:child_process";
-
-const require = createRequire(import.meta.url);
-function load() {
-  for (const p of ["playwright", join(execSync("npm root -g").toString().trim(), "playwright")]) {
-    try { return require(p); } catch { /* sonrakini dene */ }
-  }
-  throw new Error("playwright bulunamadi (npm i -g playwright)");
-}
-const { chromium } = load();
+import { loadPlaywright } from "../capture/lib.mjs";
+const { chromium } = loadPlaywright();
 
 const arg = (name, def) => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : def; };
 const DAY = arg("day", "17 Ekim"), WEEKDAY = arg("weekday", "Cumartesi");

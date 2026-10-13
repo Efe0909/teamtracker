@@ -65,12 +65,12 @@ export default {
       act: () => done1.click(),
     });
     const d1 = dlg(page, "Eylemi kapat");
-    await d1.getByLabel("Kapanış notu").fill("Altı çalışma adasının altısında da priz sayıldı; toplam 9 priz ve 4 uzatma kablosu eksik çıktı.");
+    await d1.getByRole("textbox", { name: "Kapanış notu", exact: true }).fill("Altı çalışma adasının altısında da priz sayıldı; toplam 9 priz ve 4 uzatma kablosu eksik çıktı.");
     await R.step(page, {
       id: "bitir-eylem-not",
       title: "Kapanış notunu yaz",
       text: "Not en az **30 karakter** olmalı; sayaç altta. Sonradan “bu iş nasıl bitmişti?” diye bakan herkes bu satırı okuyacak.",
-      target: d1.getByLabel("Kapanış notu"),
+      target: d1.getByRole("textbox", { name: "Kapanış notu", exact: true }),
       click: false,
     });
     await R.step(page, {
@@ -109,7 +109,7 @@ export default {
     // ikinci eylem (kisa yol)
     await page.getByRole("button", { name: `${A2} — bitti` }).click();
     const d2 = dlg(page, "Eylemi kapat");
-    await d2.getByLabel("Kapanış notu").fill("Eksik priz ve kablo listesi Elif'e e-postayla iletildi; fiyat teklifi gelince tekrar bakılacak.");
+    await d2.getByRole("textbox", { name: "Kapanış notu", exact: true }).fill("Eksik priz ve kablo listesi Elif'e e-postayla iletildi; fiyat teklifi gelince tekrar bakılacak.");
     await dact(d2).getByRole("button", { name: "Kapat" }).click();
     await d2.waitFor({ state: "hidden" });
 
@@ -129,12 +129,12 @@ export default {
       act: () => opt(page, /Kapandı/).click(),
     });
     const d3 = dlg(page, "Kaydı kapat");
-    await d3.getByLabel("Kapanış notu").fill("İhtiyaç sayıldı ve listelendi; kalan alım işi Maliye takımının takibinde, bu kayıt tamamlandı.");
+    await d3.getByRole("textbox", { name: "Kapanış notu", exact: true }).fill("İhtiyaç sayıldı ve listelendi; kalan alım işi Maliye takımının takibinde, bu kayıt tamamlandı.");
     await R.step(page, {
       id: "bitir-kayit-not",
       title: "Kaydın kapanış notunu yaz",
       text: "Kayıt notu, işin **sonucunu** özetler: ne yapıldı, geriye ne kaldı, kim devraldı. Yine en az 30 karakter.",
-      target: d3.getByLabel("Kapanış notu"),
+      target: d3.getByRole("textbox", { name: "Kapanış notu", exact: true }),
       click: false,
     });
     await R.step(page, {

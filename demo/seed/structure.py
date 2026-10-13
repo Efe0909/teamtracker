@@ -41,11 +41,11 @@ ROLES = [
     dict(key="unit_editor", name="Birim Editörü", color="#22a06b",
          scopes=["edit_nodes"], branches=["Etkinlik"]),
     dict(key="finance", name="Maliye", color="#d99a2b",
-         scopes=["manage_purchases", "edit_deadline"], branches=[]),
+         scopes=["manage_purchases", "manage_budgets", "use_generative_ai", "edit_deadline"], branches=[]),
     dict(key="design", name="Tasarım", color="#7c5bff",
          scopes=["tag_media", "create_tags"], branches=[]),
     dict(key="lists", name="Liste Yöneticisi", color="#b4501a",
-         scopes=["manage_event_types", "manage_event_locations"], branches=[]),
+         scopes=["manage_event_types", "manage_event_locations", "manage_event_outcomes"], branches=[]),
 ]
 
 # Kime hangi rol / dogrudan kapsam / dogrudan dal izni.
@@ -161,4 +161,10 @@ PILLARS = [
     dict(name="Sürdürülebilirlik", color="#2f9e8f",
          desc="Elektronik atık, malzemenin yeniden kullanımı ve çevre dostu etkinlik pratikleri.",
          members=[("ayse", "lead"), ("zeynep", "member")]),
+]
+
+OUTCOMES = [
+    ("Teknik beceri geliştirme", "Katılımcıların devre kurma, sensör okuma ve güvenli araç kullanma becerilerini geliştirmek."),
+    ("Takım çalışması", "Katılımcıların görev paylaşarak birlikte somut bir ürün veya etkinlik hazırlamasını sağlamak."),
+    ("Sürdürülebilir üretim", "Malzemeleri yeniden kullanarak kaynak tüketimini azaltan üretim alışkanlıkları kazandırmak."),
 ]

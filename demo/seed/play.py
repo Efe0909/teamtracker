@@ -271,7 +271,9 @@ class Player:
         for i, m in enumerate(e.materials):
             self.at(max(base_d - 2 - i, 2 if e.date and e.date > 0 else 3), "15:00")
             mid = ids[m.name]
-            patch = {"type": m.type, "priority": m.priority}
+            patch = {"type": m.type, "priority": m.priority, "qty": int(match.group(1)) if (match := re.search(r"\((\d+) adet\)", m.name)) else 1}
+            if "Arduino" in m.name:
+                patch["budget"] = 4000
             if m.notes:
                 patch["notes"] = m.notes
             if m.sponsor:
@@ -290,6 +292,8 @@ class Player:
         self.at(*o["at"])
         body = dict(o["fields"])
         body["items"] = [{"item": k, "quantity": n} for k, n in o["items"]]
+        body["outcome_ids"] = [node["id"] for node in self.s(e.owner).get("/api/nodes")["nodes"]
+                               if node["name"] == "Teknik beceri geliştirme"]
         body["contacts"] = [self.api.users[u] for u in o["contacts"]]
         self.s(e.owner).put(f"/api/events/{info['id']}/otf", body)
 

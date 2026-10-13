@@ -16,6 +16,7 @@ export default {
     await page.goto(`${HOSTS.dashboard}/outcome-tree`, { waitUntil: "networkidle" });
     const tree = page.locator('[class*="tnode"]').first().locator("xpath=..");
     const clip = { clipTo: tree };
+    await page.getByRole("button", { name: "Etkinlik Yönetimi: alt düğümleri aç", exact: true }).click();
     const fold = (name) => page.getByRole("button", { name: `${name}: alt düğümleri aç`, exact: true });
     const esc = (t) => t.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     const row = (name) => page.locator('[class*="tnode"]').filter({ has: page.locator('[class*="tname"]', { hasText: new RegExp(`^${esc(name)}$`) }) }).first();
@@ -24,7 +25,7 @@ export default {
       ...clip,
       id: "tur-ac",
       title: "Etkinlik Türleri'ni aç",
-      text: "**Etkinlik Türleri** kökünün okuna bas: ekibin tanımladığı türler listelenir. Yeni etkinlik oluştururken **Tür** listesi buradan gelir.",
+      text: "**Etkinlik Yönetimi → Etkinlik Türleri** dalının okuna bas: ekibin tanımladığı türler listelenir. Yeni etkinlik oluştururken **Tür** listesi buradan gelir.",
       target: fold("Etkinlik Türleri"),
       act: () => fold("Etkinlik Türleri").click(),
     });
@@ -108,7 +109,7 @@ export default {
     });
     const yform = page.locator("li").filter({ has: plus }).locator("form");
     await yform.locator("input").first().fill("Amfi Tiyatro (C Blok)");
-    await yform.locator("textarea").fill("Yüz elli kişilik amfi; mikrofon ve projeksiyon sistemi mevcut.");
+    await yform.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Yüz elli kişilik amfi; mikrofon ve projeksiyon sistemi mevcut.");
     await R.step(page, {
       ...clip,
       id: "yer-form",
@@ -124,6 +125,22 @@ export default {
       text: "Yer anında kullanıma açıldı: etkinliklerin **Yer** listesinde ve tablo aramasında çıkar. Artık kullanılmayan yer **pasifleştirilir**; eski etkinlikler adını göstermeye devam eder.",
       target: row("Amfi Tiyatro (C Blok)"),
       click: false,
+    });
+    await fold("Etkinlik Kazanımları").click();
+    await R.step(page, {
+      id: "outcomes-list", title: "Etkinlik kazanımları ortak listedir",
+      text: "**Etkinlik Yönetimi → Etkinlik Kazanımları** OTF formundaki seçenekleri tutar. Ad ve açıklama kazanımı ayırt eder; düzenlemek `manage_event_outcomes` ister.",
+      target: row("Etkinlik Kazanımları"), click: false,
+    });
+    const addOutcome = page.getByRole("button", { name: "Etkinlik Kazanımları: alt düğüm ekle", exact: true });
+    await addOutcome.click();
+    const outcomeForm = page.locator("li").filter({ has: addOutcome }).locator("form");
+    await outcomeForm.locator("input").first().fill("Etkinlik dokümantasyonu");
+    await outcomeForm.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Etkinlik deneyimini sonraki ekiplerin kullanacağı açık bir rehber olarak kaydetmek.");
+    await R.step(page, {
+      id: "outcomes-add", title: "Listeye yeni kazanım ekle",
+      text: "Kazanımı bir kez ekle; etkinliklerin OTF formlarında seçilebilir. Listede olmayan özel sonuçlar formda serbest metinle de yazılabilir.",
+      target: outcomeForm, act: () => outcomeForm.getByRole("button", { name: "Ekle", exact: true }).click(),
     });
   },
 };

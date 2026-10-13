@@ -72,13 +72,13 @@ export default {
     });
     const d = dlg(page, "Yeni kayıt");
     await d.getByLabel("Başlık", { exact: true }).fill("Havya istasyonlarını ve havalandırmayı hazırla");
-    await d.getByLabel("Açıklama", { exact: true }).fill("Yirmi katılımcı için havya istasyonları kurulacak; duman emici ve yeterli priz olduğundan emin olunmalı.");
-    await chip(d, "Birim").click();
+    await d.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Yirmi katılımcı için havya istasyonları kurulacak; duman emici ve yeterli priz olduğundan emin olunmalı.");
+    await chip(d, "Konu").click();
     await opt(page, /^Etkinlik Öncesi Hazırlık/).first().click();
     await R.step(page, {
       id: "takim-kayit-form",
       title: "Formda takım zaten seçili",
-      text: "Pencere takımı (**Teknik Atölye**) doldurmuş geldi. Başlığı ve açıklamayı yaz, **Birim**'i seç, **Kaydı aç**'a bas.",
+      text: "Pencere takımı (**Teknik Atölye**) doldurmuş geldi. Başlığı ve açıklamayı yaz, **Konu**'yu seç, **Kaydı aç**'a bas.",
       target: d,
       act: () => dact(d).getByRole("button", { name: "Kaydı aç" }).click(),
     });

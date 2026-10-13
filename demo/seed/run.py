@@ -136,6 +136,9 @@ def phase_lists(api: Api) -> None:
     places = root_id(api, "event_locations")
     for name, desc in S.LOCATIONS:
         ayse.post("/api/nodes", {"name": name, "parent_id": places, "description": desc})
+    outcomes = root_id(api, "event_outcomes")
+    for name, desc in S.OUTCOMES:
+        kaan.post("/api/nodes", {"name": name, "parent_id": outcomes, "description": desc})
     c.at(42, "15:00")
     types_root = root_id(api, "event_types")
     for t in S.EVENT_TYPES:
@@ -294,6 +297,8 @@ def main() -> None:
         raise SystemExit("red: veritabani bos degil (demo/stack.sh reset)")
     api = Api(api_url, psql)
     api.fmt = cal.fmt
+    # Yerel sahte modeller; hikaye cagri kayitlari da bu adlari tasir.
+    psql.run("update llm_profiles set model = case endpoint when 'chat' then 'stub/chat' else 'stub/decision' end;")
     phase_assets()
     only = set(sys.argv[1:])
 
@@ -308,6 +313,9 @@ def main() -> None:
     run("story", phase_story)
     api.shift()
     run("finish", phase_finish)
+    for profile in api.as_("defne").get("/api/admin/llm/profiles"):
+        api.as_("defne").post(f"/api/admin/llm/profiles/{profile['id']}/limits", {"window_minutes": 1440, "usd": 5})
+
     log("tamam")
 
 
