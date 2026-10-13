@@ -2,7 +2,7 @@
 <html lang="tr" data-theme="light">
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>EkipTakip · Eskiz defteri</title>
+  <title>EkipTakip · Eskiz defteri</title><link rel="icon" href="data:,">
   <link rel="stylesheet" href="sketchbook.css">
   <script src="allocator.js" defer></script><script src="sketchbook.js" defer></script>
 </head>
@@ -26,6 +26,7 @@
     <nav class="bottom-tabs" aria-label="Mobil gezinme"><a href="#tasks">Eylemler</a><a href="#team">Takımlar</a><button data-action="quick-create" aria-label="Oluştur">+</button><a href="#record">Sohbet</a><a href="#notifications">Bildirimler</a></nav>
   </div>
   <dialog id="overlay" aria-labelledby="overlay-title"><div id="overlay-content"></div></dialog>
+  <div id="floating-picker" popover="auto" role="dialog" aria-labelledby="popup-title"></div>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
   <div class="notebook-footer">Bu sayfalar tasarım önerisidir. <a href="02-components.md">Bileşen sözleşmeleri</a> · <a href="06-data-model.md">Veri modeli</a> · <a href="VERIFICATION.md">Doğrulama</a></div>
 </body>

@@ -4,6 +4,8 @@
 
 Başlangıç: [index.html](index.html). Tarayıcıda doğrudan açılır; derleme, ağ veya API gerekmez. Tüm kişiler, tutarlar ve takvim girdileri örnektir. Gerçek tatil takvimi kullanılmaz. Dosyalar yalnız `design/unified-ui-calendar-finance` branch'inde bulunur.
 
+Kalıcı worktree: `/home/Efe/projects/teamtracker-design-sketchbook`. Ana checkout `/home/Efe/projects/teamtracker` temiz bırakıldı. [PNG eskiz galerisi](previews/index.html) masaüstü, mobil, açık/koyu tema ve picker örneklerini birlikte gösterir.
+
 ## Defteri gez
 
 1. **Görevler:** Aktif/Hepsi/Tamamlanan görünümü; tek “Filtre ekle”; satır ayrıntısı.
@@ -11,6 +13,8 @@ Başlangıç: [index.html](index.html). Tarayıcıda doğrudan açılır; derlem
 3. **Takvim:** kişisel/kulüp kapsamı, katmanlar, hafta/ay/ajanda, hızlı oluşturma ve tekrar.
 4. **Maliye:** mevcut malzeme modelinden satın alma inceleme kuyruğu ve kalem sayfası.
 5. **Uygunluk:** hücreleri işaretle, kapasiteyi değiştir, öneri üret, açığı gör, taslağı yayımla.
+
+   “Bir saati üstlen” örnek talebi ayrıca gösterilir. Talep kesin görev değildir; bu prototipte öneriye otomatik kilitlenmez.
 6. **Takım / Kayıt / Bildirimler:** tutarlı ayrıntı, iş önceliği ve bağlama dönüş.
 7. **Bileşenler:** düğme, filtre, seçici, açıklama, hata, onay ve overlay örnekleri.
 

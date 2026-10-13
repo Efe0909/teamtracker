@@ -22,7 +22,7 @@ Yumuşak: tercih edilen saatler; kişi yükünü eligible availability oranına 
 
 Üretim için binary assignment `x[user,slot]` önerilir. Çakışan bütün resource slotları birlikte çözülür. İlk lexicographic amaç unfilled person-minutes minimize; sonra preference penalties, normalized load imbalance ve changes minimize. Kapasite yetersizse feasible partial plan + shortfalls ve reasons. Min-cost flow temel model (user capacity→eligible slot→slot demand) max-hours ve temel fairness'i çözer; consecutive/rest ve overlapping resource constraints için MILP/CP-SAT değerlendirilir. Solver seçimi ayrı teknik araştırmadır; yeni runtime bağımlılığı şimdi kurulmaz.
 
-Prototip **greedy** örnektir: scarcity sıralaması, least-load ve tercih tie-break; max iki saat; unknown/unavailable yok. Feasible atama döndürür ama global optimum/tam kapsama garantisi vermez. Açığı değiştirilmiş availability ile yeniden denemek mümkündür. UI “Öneri” der, “En iyi plan” demez. Üretimde timeout/solver unavailable için aynı heuristic fallback label'ı görünür.
+Prototip **greedy** örnektir: scarcity sıralaması, least-load ve tercih tie-break; kişi başına en çok üç saat; unknown/unavailable yok. Feasible atama döndürür ama global optimum/tam kapsama garantisi vermez. Açığı değiştirilmiş availability ile yeniden denemek mümkündür. UI “Öneri” der, “En iyi plan” demez. Üretimde timeout/solver unavailable için aynı heuristic fallback label'ı görünür.
 
 ## İncele ve yayımla
 

@@ -39,6 +39,7 @@ DTO permission-filtered; UI host-local source href üretir. Calendar projection 
 | `calendar_sync_jobs` | idempotency key, connection, operation, source version, status, retry_at, attempts | Outbox; secrets payload'da yok |
 | `staffing_plans` | id, title, event_id nullable, team_id, starts_at, ends_at, time_zone, period_minutes, min_capacity, max_capacity, deadline_at, version, status | Team planner scope |
 | `staffing_slots` | id, plan_id, starts_at, ends_at, min_capacity, max_capacity; UNIQUE(plan_id,starts_at), end>start | Slot bounded generation |
+| `staffing_plan_members` | plan_id/user_id PK, max_minutes, max_consecutive_minutes, minimum_rest_minutes, eligibility_role, invited_at | Plan katılımcıları ve kişi kısıtları |
 | `staffing_availability` | slot_id/user_id PK, state(available/preferred/unavailable), updated_at, version | Unknown = row absent |
 | `staffing_proposals` | id, plan_id, input_version, algorithm/version, result_status, created_at, published_at | Immutable proposal snapshot |
 | `staffing_assignments` | proposal_id/slot_id/user_id UNIQUE, state, locked, reason; canonical range cache if needed | Publish revision |
