@@ -104,7 +104,7 @@ pub(crate) struct PillarRow {
 pub(crate) async fn find_pillar_for_update(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Option<PillarRow>, sqlx::Error> {
     sqlx::query_as(
         "select p.name, p.description, p.color, p.team_id, p.is_active, p.sort_order, t.chat_id
-           from pillars p join teams t on t.id = p.team_id where p.id = $1 for update of p, t")
+           from pillars p join teams t on t.id = p.team_id where p.id = $1 for update of p")
         .bind(id).fetch_optional(ex).await
 }
 

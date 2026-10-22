@@ -1459,11 +1459,15 @@ for _ in $(seq 50); do
     (select count(*) from domain_events where entity='team' and verb='added' and entity_id='$TID'),
     (select count(*) from domain_events where entity='team_node' and entity_id='$TID'),
     (select count(*) from domain_events where entity='team' and verb='changed' and entity_id='$TID'),
-    (select count(*) from domain_events where entity='team' and verb='deleted' and entity_id='$TID2'))")
-  [ "$EVENT_COUNTS" = '1,2,3,1' ] && break
+    (select count(*) from domain_events where entity='team' and verb='deleted' and entity_id='$TID2'),
+    (select count(*) from domain_events where entity='pillar' and verb='added' and entity_id='$PID'),
+    (select count(*) from domain_events where entity='pillar' and verb='changed' and entity_id='$PID'),
+    (select count(*) from domain_events where entity='pillar' and verb='deleted' and entity_id='$PID'),
+    (select count(*) from domain_events where entity='team' and entity_id='$PTID'))")
+  [ "$EVENT_COUNTS" = '1,2,3,1,1,6,1,0' ] && break
   sleep 0.1
 done
-ok "$EVENT_COUNTS" '1,2,3,1' "kalici Added, bagla/kopar, Changed, Deleted"
+ok "$EVENT_COUNTS" '1,2,3,1,1,6,1,0' "team/pillar servis olaylari; ic Team olayi yok"
 
 printf '\n  \033[32mgecen=%s\033[0m  kalan=%s\n' "$P" "$F"
 [ "$F" = 0 ]

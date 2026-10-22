@@ -94,6 +94,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     // Agac ACILISTA tek sorguyla kurulur, her istekte SQL'e gidilmez (KNOW-179).
     let addr = SocketAddr::new(cfg.bind, cfg.port);
     let state = AppState::new(pool, cfg).await?;
+    // KNOW-427: 48 saatlik servis olaylarini 12 saatte bir buda.
+    tokio::spawn(log::run_prune(state.pool.clone()));
     // Posta kuyrugu tuketici (anahtar varsa).
     if let Some(resend) = state.mailer.clone() {
         tokio::spawn(mail::run_outbox(state.pool.clone(), resend));

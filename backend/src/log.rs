@@ -61,76 +61,47 @@ impl<T> Logged<T> {
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
+/// Servisin adlandirdigi kavramlar; DAL tablolari ya da satir turleri degil.
 pub enum Entity {
     User,
-    Scope,
     Role,
-    RoleScope,
-    UserScope,
-    UserRole,
+    ScopeGrant,
     Node,
-    UserNodeScope,
-    Chat,
     Team,
-    TeamMember,
-    Record,
-    Participant,
-    Action,
-    Card,
-    Message,
-    StorageVolume,
-    Attachment,
-    CardAttachment,
-    MessageAttachment,
-    Tag,
-    AttachmentTag,
-    PushSubscription,
-    UserPin,
     Pillar,
+    Member,
     TeamNode,
-    ChatPref,
-    RecordPin,
-    CardOrder,
-    RecordJoinRequest,
+    Record,
+    Action,
+    Participant,
+    JoinRequest,
+    Card,
+    Chat,
+    Message,
+    Attachment,
     Event,
-    EventParticipant,
-    EventTeam,
-    EventCheckpoint,
-    EventCheckpointRequest,
-    EventWidget,
+    Checkpoint,
+    CheckpointRequest,
+    Widget,
     Material,
-    Provider,
-    EventOtf,
-    EventOtfItem,
-    EventOtfContact,
-    NodeFavorite,
-    QualityConfig,
-    RoleNodeScope,
-    EventMaterial,
-    OverageBase,
-    EventOtfOutcome,
-    LlmConfig,
-    LlmProfile,
-    LlmTask,
-    LlmLimit,
-    LlmPrompt,
     MaterialSuggestion,
-    BankAccount,
-    FinancePeriod,
+    Provider,
     Vendor,
     Invoice,
-    InvoiceItem,
-    InvoiceReview,
-    InvoiceAttachment,
-    LedgerEntry,
-    LedgerAttachment,
-    LedgerCheck,
     ReimbursementClaim,
+    LedgerEntry,
+    LedgerCheck,
     RecurringExpense,
-    FxRate,
+    FinancePeriod,
     BudgetLine,
+    BankAccount,
     MailTemplate,
-    ActionAssignee,
+    LlmProfile,
+    LlmLimit,
+    QualityConfig,
+    LlmConfig,
+    LlmTask,
+    LlmPrompt,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -163,6 +134,7 @@ pub enum Attr {
     Withheld,
 }
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// Alan adi servis girdi/yama sozlesmesindendir; depolama kolonu degildir.
 pub struct Change {
     pub field: &'static str,
     pub from: Attr,
@@ -173,6 +145,8 @@ pub struct DomainEvent {
     pub entity: Entity,
     pub verb: Verb,
     pub id: Uuid,
+    /// Yalniz kod sabiti servis anahtari; serbest metin ve kisisel veri degil.
+    pub key: Option<String>,
     pub refs: Vec<(Role, Entity, Uuid)>,
     pub change: Option<Change>,
 }
@@ -182,6 +156,7 @@ impl DomainEvent {
             entity,
             verb,
             id,
+            key: None,
             refs: vec![],
             change: None,
         }
@@ -209,6 +184,11 @@ impl DomainEvent {
             change: Some(Change { field, from, to }),
             ..Self::event(entity, Verb::Changed, id)
         }
+    }
+    /// UUID'siz servis nesnesinin kodda tanimli anahtari.
+    pub fn keyed(mut self, key: &'static str) -> Self {
+        self.key = Some(key.to_owned());
+        self
     }
     pub fn field(&self) -> Option<&'static str> {
         self.change.as_ref().map(|c| c.field)
@@ -302,7 +282,7 @@ async fn persist(pool: &sqlx::PgPool, envelope: &Envelope) -> Result<(), sqlx::E
         rows.push((seq as i32, event, entity, verb));
     }
     let mut query = sqlx::QueryBuilder::<sqlx::Postgres>::new(
-        "insert into domain_events (envelope_id, seq, at, actor, via, entity, verb, entity_id, refs, change) ");
+        "insert into domain_events (envelope_id, seq, at, actor, via, entity, verb, entity_id, key, refs, change) ");
     query.push_values(&rows, |mut row, (seq, event, entity, verb)| {
         row.push_bind(envelope_id)
             .push_bind(*seq)
@@ -312,11 +292,39 @@ async fn persist(pool: &sqlx::PgPool, envelope: &Envelope) -> Result<(), sqlx::E
             .push_bind(entity)
             .push_bind(verb)
             .push_bind(event.id)
+            .push_bind(&event.key)
             .push_bind(sqlx::types::Json(&event.refs))
             .push_bind(event.change.as_ref().map(sqlx::types::Json));
     });
     query.build().execute(pool).await?;
     Ok(())
+}
+
+/// KNOW-427: kalici ama kisa omurlu servis penceresi; denetim arsivi degil.
+pub const RETENTION_HOURS: i32 = 48;
+pub const PRUNE_EVERY_HOURS: u64 = 12;
+
+fn retention_cutoff(at: DateTime<Utc>) -> DateTime<Utc> {
+    at - chrono::Duration::hours(i64::from(RETENTION_HOURS))
+}
+
+pub async fn run_prune(pool: sqlx::PgPool) {
+    let mut every = tokio::time::interval(std::time::Duration::from_secs(PRUNE_EVERY_HOURS * 3600));
+    loop {
+        every.tick().await;
+        // Kesme DB saatiyle; uygulama saati yalniz gozlem icin.
+        let cutoff = retention_cutoff(Utc::now());
+        match sqlx::query("delete from domain_events where at < now() - ($1::int * interval '1 hour')")
+            .bind(RETENTION_HOURS)
+            .execute(&pool)
+            .await
+        {
+            Ok(result) => {
+                tracing::info!(rows = result.rows_affected(), %cutoff, "alan olaylari budandi")
+            }
+            Err(error) => tracing::error!(%error, "alan olaylari budanamadi"),
+        }
+    }
 }
 
 #[cfg(test)]
@@ -394,77 +402,90 @@ mod tests {
         }
     }
     #[test]
+    fn singleton_and_keyed_service_identities_serialize() {
+        let singleton = DomainEvent::changed(
+            Entity::QualityConfig,
+            Uuid::nil(),
+            "questions",
+            Attr::Withheld,
+            Attr::Withheld,
+        );
+        let task = DomainEvent::changed(
+            Entity::LlmTask,
+            Uuid::nil(),
+            "enabled",
+            Attr::Bool(false),
+            Attr::Bool(true),
+        )
+        .keyed("material_suggestions");
+        let json = serde_json::to_value(&task).unwrap();
+        assert_eq!(json["id"], Uuid::nil().to_string());
+        assert_eq!(json["key"], "material_suggestions");
+        assert_eq!(json["entity"], "llm_task");
+        assert_eq!(
+            serde_json::to_value(singleton).unwrap()["key"],
+            serde_json::Value::Null
+        );
+    }
+    #[test]
+    fn retention_cutoff_is_exactly_forty_eight_hours() {
+        let at = DateTime::parse_from_rfc3339("2026-11-01T00:30:00+03:00")
+            .unwrap()
+            .with_timezone(&Utc);
+        let cutoff = retention_cutoff(at);
+        assert_eq!(
+            cutoff,
+            DateTime::parse_from_rfc3339("2026-10-29T21:30:00Z")
+                .unwrap()
+                .with_timezone(&Utc)
+        );
+        assert_eq!(
+            at.signed_duration_since(cutoff),
+            chrono::Duration::hours(48)
+        );
+    }
+    #[test]
     fn serialized_catalog_names_are_stable() {
         let catalog = [
             (Entity::User, "user"),
-            (Entity::Scope, "scope"),
             (Entity::Role, "role"),
-            (Entity::RoleScope, "role_scope"),
-            (Entity::UserScope, "user_scope"),
-            (Entity::UserRole, "user_role"),
+            (Entity::ScopeGrant, "scope_grant"),
             (Entity::Node, "node"),
-            (Entity::UserNodeScope, "user_node_scope"),
-            (Entity::Chat, "chat"),
             (Entity::Team, "team"),
-            (Entity::TeamMember, "team_member"),
-            (Entity::Record, "record"),
-            (Entity::Participant, "participant"),
-            (Entity::Action, "action"),
-            (Entity::Card, "card"),
-            (Entity::Message, "message"),
-            (Entity::StorageVolume, "storage_volume"),
-            (Entity::Attachment, "attachment"),
-            (Entity::CardAttachment, "card_attachment"),
-            (Entity::MessageAttachment, "message_attachment"),
-            (Entity::Tag, "tag"),
-            (Entity::AttachmentTag, "attachment_tag"),
-            (Entity::PushSubscription, "push_subscription"),
-            (Entity::UserPin, "user_pin"),
             (Entity::Pillar, "pillar"),
+            (Entity::Member, "member"),
             (Entity::TeamNode, "team_node"),
-            (Entity::ChatPref, "chat_pref"),
-            (Entity::RecordPin, "record_pin"),
-            (Entity::CardOrder, "card_order"),
-            (Entity::RecordJoinRequest, "record_join_request"),
+            (Entity::Record, "record"),
+            (Entity::Action, "action"),
+            (Entity::Participant, "participant"),
+            (Entity::JoinRequest, "join_request"),
+            (Entity::Card, "card"),
+            (Entity::Chat, "chat"),
+            (Entity::Message, "message"),
+            (Entity::Attachment, "attachment"),
             (Entity::Event, "event"),
-            (Entity::EventParticipant, "event_participant"),
-            (Entity::EventTeam, "event_team"),
-            (Entity::EventCheckpoint, "event_checkpoint"),
-            (Entity::EventCheckpointRequest, "event_checkpoint_request"),
-            (Entity::EventWidget, "event_widget"),
+            (Entity::Checkpoint, "checkpoint"),
+            (Entity::CheckpointRequest, "checkpoint_request"),
+            (Entity::Widget, "widget"),
             (Entity::Material, "material"),
-            (Entity::Provider, "provider"),
-            (Entity::EventOtf, "event_otf"),
-            (Entity::EventOtfItem, "event_otf_item"),
-            (Entity::EventOtfContact, "event_otf_contact"),
-            (Entity::NodeFavorite, "node_favorite"),
-            (Entity::QualityConfig, "quality_config"),
-            (Entity::RoleNodeScope, "role_node_scope"),
-            (Entity::EventMaterial, "event_material"),
-            (Entity::OverageBase, "overage_base"),
-            (Entity::EventOtfOutcome, "event_otf_outcome"),
-            (Entity::LlmConfig, "llm_config"),
-            (Entity::LlmProfile, "llm_profile"),
-            (Entity::LlmTask, "llm_task"),
-            (Entity::LlmLimit, "llm_limit"),
-            (Entity::LlmPrompt, "llm_prompt"),
             (Entity::MaterialSuggestion, "material_suggestion"),
-            (Entity::BankAccount, "bank_account"),
-            (Entity::FinancePeriod, "finance_period"),
+            (Entity::Provider, "provider"),
             (Entity::Vendor, "vendor"),
             (Entity::Invoice, "invoice"),
-            (Entity::InvoiceItem, "invoice_item"),
-            (Entity::InvoiceReview, "invoice_review"),
-            (Entity::InvoiceAttachment, "invoice_attachment"),
-            (Entity::LedgerEntry, "ledger_entry"),
-            (Entity::LedgerAttachment, "ledger_attachment"),
-            (Entity::LedgerCheck, "ledger_check"),
             (Entity::ReimbursementClaim, "reimbursement_claim"),
+            (Entity::LedgerEntry, "ledger_entry"),
+            (Entity::LedgerCheck, "ledger_check"),
             (Entity::RecurringExpense, "recurring_expense"),
-            (Entity::FxRate, "fx_rate"),
+            (Entity::FinancePeriod, "finance_period"),
             (Entity::BudgetLine, "budget_line"),
+            (Entity::BankAccount, "bank_account"),
             (Entity::MailTemplate, "mail_template"),
-            (Entity::ActionAssignee, "action_assignee"),
+            (Entity::LlmProfile, "llm_profile"),
+            (Entity::LlmLimit, "llm_limit"),
+            (Entity::QualityConfig, "quality_config"),
+            (Entity::LlmConfig, "llm_config"),
+            (Entity::LlmTask, "llm_task"),
+            (Entity::LlmPrompt, "llm_prompt"),
         ];
         for (entity, name) in catalog {
             assert_eq!(

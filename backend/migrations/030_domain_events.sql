@@ -9,6 +9,7 @@ create table domain_events (
     entity text not null,
     verb text not null,
     entity_id uuid not null,
+    key text,
     refs jsonb not null default '[]',
     change jsonb
 );

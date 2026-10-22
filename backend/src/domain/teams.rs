@@ -61,7 +61,7 @@ async fn wall(
 
 /// Banner'i yaz; ek yoksa, silinmisse, gorsel degilse ya da kapak sinirini
 /// asiyorsa 400 (`invalid_banner`; spec/83 §4.1).
-async fn set_banner(tx: &mut Tx<'_>, team: Uuid, banner: Option<Uuid>) -> Result<Logged<()>> {
+async fn set_banner(tx: &mut Tx<'_>, team: Uuid, banner: Option<Uuid>, entity: Entity, id: Uuid) -> Result<Logged<()>> {
     if let Some(a) = banner {
         let ok = db::check_banner(&mut **tx, a, crate::media::Purpose::Banner.max_bytes() as i64).await?;
         if !ok {
@@ -71,7 +71,7 @@ async fn set_banner(tx: &mut Tx<'_>, team: Uuid, banner: Option<Uuid>) -> Result
     let old = db::find_team_for_update(&mut **tx, team).await?.ok_or(AppError::NotFound)?.banner_id;
     if old == banner { return Ok(Logged::pure(())); }
     db::set_banner(&mut **tx, team, banner).await?;
-    Ok(Logged::new((), DomainEvent::changed(Entity::Team, team, "banner_id", id_attr(old), id_attr(banner))))
+    Ok(Logged::new((), DomainEvent::changed(entity, id, "banner_id", id_attr(old), id_attr(banner))))
 }
 
 /// Sohbet + takim satiri; `team_created` duvara yazilir. (id, chat_id) doner.
@@ -81,8 +81,8 @@ async fn insert_team(
     let chat = crate::db::chats::insert_chat(&mut **tx).await?;
     let id = db::insert_team(&mut **tx, name, description, color, chat).await.map_err(name_taken)?;
     wall(tx, chat, actor, "team_created", name, None, None).await?;
-    Ok(Logged::new((id, chat), DomainEvent::added(Entity::Chat, chat))
-        .with(DomainEvent::added(Entity::Team, id)))
+    // Ic yardimci: anlamli servis olayini create_team/create_pillar kurar.
+    Ok(Logged::pure((id, chat)))
 }
 
 #[derive(Serialize)]
@@ -118,7 +118,7 @@ pub(crate) async fn create_team(st: &AppState, me: &User, b: NewTeam) -> Result<
     let mut tx = st.pool.begin().await?;
     let out = insert_team(&mut tx, me.id, &name, description.as_deref(), color.as_deref()).await?;
     tx.commit().await?;
-    Ok(out.map(|(id, _)| CreatedTeam { id }))
+    Ok(out.bind(|(id, _)| Logged::new(CreatedTeam { id }, DomainEvent::added(Entity::Team, id))))
 }
 
 /// Verilmeyen alan DEGISMEZ, `null` siler.
@@ -162,7 +162,7 @@ pub(crate) async fn patch_team(st: &AppState, me: &User, id: Uuid, p: TeamPatch)
         [ ("name", next_name != old_name), ("description", next_description != old_description), ("color", next_color != old_color) ]);
     db::update_team(&mut *tx, id, &next_name, next_description, next_color)
         .await.map_err(name_taken)?;
-    let out = if let Some(banner) = p.banner_id { out.bind_async(async |()| set_banner(&mut tx, id, banner).await).await? } else { out };
+    let out = if let Some(banner) = p.banner_id { out.bind_async(async |()| set_banner(&mut tx, id, banner, Entity::Team, id).await).await? } else { out };
     if next_name != old_name {
         wall(&mut tx, chat, me.id, "team_renamed", &next_name, None,
             Some(json!({ "from": old_name, "to": next_name }).to_string())).await?;
@@ -286,14 +286,12 @@ pub(crate) async fn patch_pillar(st: &AppState, me: &User, id: Uuid, p: PillarPa
         [("name", next_name != old.name), ("description", next_description != old.description), ("color", next_color != old.color)]);
     if next_active != old.is_active { out = out.with(DomainEvent::changed(Entity::Pillar, id, "is_active", Attr::Bool(old.is_active), Attr::Bool(next_active))); }
     if next_order != old.sort_order { out = out.with(DomainEvent::changed(Entity::Pillar, id, "sort_order", Attr::Int(old.sort_order.into()), Attr::Int(next_order.into()))); }
-    let team = db::find_team_for_update(&mut *tx, old.team_id).await?.ok_or(AppError::NotFound)?;
-    let out = text_changes(out, Entity::Team, old.team_id,
-        [("name", next_name != team.name), ("description", next_description != team.description), ("color", next_color != team.color)]);
+    // Ozel takimin senkronu ic ayrinti; servis PillarPatch alanlarini anlatir.
     db::update_pillar(&mut *tx, id, &next_name, &next_description, &next_color,
         next_active, next_order).await.map_err(name_taken)?;
     // Ad/aciklama/renk ozel takima da yazilir.
     db::update_team(&mut *tx, old.team_id, &next_name, next_description, next_color).await.map_err(name_taken)?;
-    let out = if let Some(banner) = p.banner_id { out.bind_async(async |()| set_banner(&mut tx, old.team_id, banner).await).await? } else { out };
+    let out = if let Some(banner) = p.banner_id { out.bind_async(async |()| set_banner(&mut tx, old.team_id, banner, Entity::Pillar, id).await).await? } else { out };
     if next_name != old.name {
         wall(&mut tx, old.chat_id, me.id, "team_renamed", &next_name, None,
             Some(json!({ "from": old.name, "to": next_name }).to_string())).await?;
@@ -313,8 +311,7 @@ pub(crate) async fn delete_pillar(st: &AppState, me: &User, id: Uuid) -> Result<
     let team = db::delete_pillar(&mut *tx, id).await?.ok_or(AppError::NotFound)?;
     db::delete_team(&mut *tx, team).await?;
     tx.commit().await?;
-    Ok(Logged::new((), DomainEvent::deleted(Entity::Pillar, id))
-        .with(DomainEvent::deleted(Entity::Team, team)))
+    Ok(Logged::new((), DomainEvent::deleted(Entity::Pillar, id)))
 }
 
 fn id_attr(id: Option<Uuid>) -> Attr { id.map(Attr::Id).unwrap_or(Attr::None) }
