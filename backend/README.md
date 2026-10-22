@@ -17,6 +17,7 @@ src/
   auth.rs      oturum çerezi (uid.csrf) + CurrentUser — "kim" sorusunun tek cevabı
   csrf.rs      değiştiren isteklerde X-CSRF-Token kapısı
   ratelimit.rs giriş uçları, IP başına dakikada 10
+  log.rs       Logged<T>, tipli alan olaylari, commit sonrasi domain_events yazicisi
   audit.rs     security_events (giriş, ret, 403)
   bootstrap.rs ilk yönetici listesi (EKIPTAKIP_BOOTSTRAP_ADMINS_FILE), her açılışta
   decision.rs  bilgi yoğunluğu kapısı: OpenRouter karar modeli (spec/76), `Quality` yanıtı

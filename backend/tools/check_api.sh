@@ -1452,5 +1452,18 @@ ok "$(gl w /api/admin/llm/models | jq -r '[(.models|length), (.models[]|select(.
 DB "delete from llm_calls; update llm_tasks set prompt_version = null, enabled = true; delete from llm_prompts" >/dev/null
 fi
 
+# Yazici asenkron: tum beklenen takim olaylari icin sinirli bekleme.
+t domain_events_persisted
+for _ in $(seq 50); do
+  EVENT_COUNTS=$(DB "select concat_ws(',',
+    (select count(*) from domain_events where entity='team' and verb='added' and entity_id='$TID'),
+    (select count(*) from domain_events where entity='team_node' and entity_id='$TID'),
+    (select count(*) from domain_events where entity='team' and verb='changed' and entity_id='$TID'),
+    (select count(*) from domain_events where entity='team' and verb='deleted' and entity_id='$TID2'))")
+  [ "$EVENT_COUNTS" = '1,2,3,1' ] && break
+  sleep 0.1
+done
+ok "$EVENT_COUNTS" '1,2,3,1' "kalici Added, bagla/kopar, Changed, Deleted"
+
 printf '\n  \033[32mgecen=%s\033[0m  kalan=%s\n' "$P" "$F"
 [ "$F" = 0 ]

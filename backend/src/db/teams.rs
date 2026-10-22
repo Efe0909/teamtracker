@@ -28,13 +28,14 @@ pub(crate) struct TeamRow {
     pub description: Option<String>,
     pub color: Option<String>,
     pub chat_id: Uuid,
+    pub banner_id: Option<Uuid>,
     #[sqlx(rename = "exists")]
     pub is_pillar: bool,
 }
 
 pub(crate) async fn find_team_for_update(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Option<TeamRow>, sqlx::Error> {
     sqlx::query_as(
-        "select t.name, t.description, t.color, t.chat_id,
+        "select t.name, t.description, t.color, t.chat_id, t.banner_id,
                 exists(select 1 from pillars p where p.team_id = t.id)
            from teams t where t.id = $1 for update")
         .bind(id).fetch_optional(ex).await
@@ -103,7 +104,7 @@ pub(crate) struct PillarRow {
 pub(crate) async fn find_pillar_for_update(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Option<PillarRow>, sqlx::Error> {
     sqlx::query_as(
         "select p.name, p.description, p.color, p.team_id, p.is_active, p.sort_order, t.chat_id
-           from pillars p join teams t on t.id = p.team_id where p.id = $1 for update of p")
+           from pillars p join teams t on t.id = p.team_id where p.id = $1 for update of p, t")
         .bind(id).fetch_optional(ex).await
 }
 

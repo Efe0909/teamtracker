@@ -20,6 +20,7 @@ use crate::{config::{Config, Service}, db::tree::TreeIndex, ratelimit::RateLimit
 #[derive(Clone)]
 pub struct AppState {
     pub pool: PgPool,
+    pub bus: crate::log::EventBus,
     pub cfg: Arc<Config>,
     /// Okuma surekli (her yetki kontrolu `is_descendant` cagiriyor), yazma
     /// nadir (yapi degisince komple yeniden kurulur) — RwLock tam bu profil.
@@ -95,6 +96,7 @@ impl AppState {
             mailer,
             quality,
             pending_requests: Arc::default(),
+            bus: crate::log::EventBus::new(pool.clone()),
             pool,
             key: crate::auth::key_from(&cfg),
             cfg: Arc::new(cfg),

@@ -1,19 +1,20 @@
 # 87 — `Logged<T>`: alan olaylarını taşıyan Writer monad
 
-**Durum: tasarım** (Efe ile 2026-10-13 / 2026-10-22). Kod yok; bugün gerekmiyor, sonradan
-kademeli eklenir. Üst mimari Stele KNOW-397'de (logger → halka tampon → izleyiciler / KPI,
-MCP pencereyi salt okur). Bu belge yalnız **tipi** tanımlar.
+**Durum: uygulandı (temel)** (2026-10-22). `crate::log`, kalıcı veriyolu ve
+teams/pillars örnek dönüşümü hazır; diğer domain yazmaları kademeli dönüştürülür.
+KNOW-424 kararı, KNOW-397'nin halka tampon taslağının yerine kalıcı yazımı seçti.
+İzleyici/KPI/MCP tüketicileri henüz yok; tek abone `domain_events` yazıcısı.
 
 ## 1. İş
 
-Backend eylemleri tipli **alan olayı** (`DomainEvent`) üretsin; olaylar bellekteki kayan
-pencereye düşsün. Tüketenler:
+Backend eylemleri tipli **alan olayı** (`DomainEvent`) üretsin; olaylar commit sonrası
+`domain_events` tablosuna kalıcı yazılsın. Gelecekteki tüketenler:
 
 - **İzleyiciler (watcher)** — oturumda canlı sayaç, özet satır kalıcı (KNOW-397 §2).
-- **MCP** — pencereyi ek bilgi kaynağı olarak ayrık Rust sözleşmeleriyle okur (salt okunur,
+- **MCP** — olayları ek bilgi kaynağı olarak ayrık Rust sözleşmeleriyle okur (salt okunur,
   KNOW-396).
 
-Logger "MCP ne yaptı" kaydı **değildir**. Olaylar diske yazılmaz.
+Logger "MCP ne yaptı" kaydı **değildir**. Olaylar diske yazılır (KNOW-424).
 
 `Logged<T>` bu olayları üreten fonksiyonların dönüş tipi: değer + o değeri üretirken olan
 olaylar. Biriktirici değil — her fonksiyon kendi anlamlı işinin olaylarını döner, `bind`
@@ -26,7 +27,8 @@ Kod incelemesi bu listeye karşı yapılır. Biri bozuluyorsa değişiklik spec'
 1. **Alan fonksiyonu yayınlamaz.** Olay üretir, döner. Veriyolunu (`EventBus`) yalnız kenar
    (handler) görür.
 2. **Veritabanı değişikliğinin olayı `commit` başarılı olduktan SONRA yayınlanır.** Geri
-   alınan yazma sayılmaz.
+   alınan yazma sayılmaz. Domain kendi transaction’ını açar ve commit eder; handler
+   `Result<Logged<T>>` sonucunu aldıktan sonra `emit` eder. Aynı-transaction outbox yok.
 3. **Bellek içi değişikliğin olayı değişiklik olduğu anda yayınlanabilir** (zaten kesin).
    Aynı handler'da DB yazması da varsa bellek değişikliği commit'ten sonra yapılır; yoksa
    commit düşünce bellek değişmiş ama olay düşmüş olur.
@@ -36,7 +38,10 @@ Kod incelemesi bu listeye karşı yapılır. Biri bozuluyorsa değişiklik spec'
    `(Material, Changed { field: "state" })`; "POST /api/…" değil. Sayfa yükleme, yeniden çekme, okuma olay üretmez.
 7. **Olay kişisel veri taşımaz.** Kimlikler (`Uuid`) ve izleyici koşullarının ihtiyaç duyduğu
    alan değerleri (`material.type`, `pillar_id`…) evet; telefon, e-posta, serbest metin gövdesi
-   hayır. Metin gerekiyorsa okuyan taraf kimlikten çeker — okuma anındaki yetkiyle.
+   hayır. `Attr`: `None`, `Bool(bool)`, `Int(i64)`, `Id(Uuid)`, `Tag(String)`,
+   `Withheld`. `Tag` yalnız kapalı, kişisel olmayan enum değerleri içindir; kullanıcı
+   girdisi değildir. Serbest metin değişiminde iki uç da `Withheld` olur; değer
+   saklanmaz (null ↔ metin geçişinde de). Metin gerekiyorsa okuyan taraf kimlikten çeker — okuma anındaki yetkiyle.
 8. **`DomainEvent` dışarı çıkmaz.** MCP ve ön yüz olayı değil, tipli projeksiyonu görür
    (KNOW-397 §3).
 9. **Olay metin değil, komuttur.** İşlem kodu `(Entity, Verb)`, işlenenler `id` + `refs` +
@@ -94,11 +99,11 @@ Olay bir **komut satırı** gibidir: işlem kodu `(Entity, Verb)`, işlenenler k
 Olay başına tip ya da sabit tanımlanmaz; iki küçük enum'un çarpımı olay kataloğudur.
 
 ```rust
-/// Tablo başına bir kol (~15). Serde adı SABİT: izleyiciler DB'de bu adla saklanır,
+/// 001–029 göçlerindeki iş tabloları başına bir kol (69). Serde adı SABİT: izleyiciler DB'de bu adla saklanır,
 /// Rust tipi yeniden adlandırılınca bozulmaz.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum Entity { Record, Action, Card, Node, Team, Member, Participant, TeamNode,
+pub enum Entity { Record, Action, Card, Node, Team, TeamMember, Participant, TeamNode,
                   Event, Material, Provider, Role, User, … }
 
 /// Az ve genel (~6–8). Yeni fiil yalnız `Changed { field }` gerçekten okunmaz
@@ -136,6 +141,8 @@ hepsi varlık_fiil. Enum'lar onu biçimlendirir.
    `(Participant, Added, refs: [(Of, Record, x), (With, User, ali)])`.
 3. **Konum yetmediğinde rol:** `(Node, Moved, id: a, refs: [(From, Node, b), (To, Node, c)])`,
    `(Card, Merged, id: a, refs: [(To, Card, b)])`.
+   İlişki satırının kendi UUID’si yoksa `id` ana nesnenin kimliğidir; diğer uç
+   `refs` içindedir. Örneğin TeamNode kimliği team UUID, diğer uç Node referansıdır.
 4. **Toplu eylem = nesne başına bir olay.** 5 kişi birden eklendi → 5 olay; sayaçlar doğru sayar.
 
 Alan eylemleri CRUD değilse `Changed` ile:
@@ -179,8 +186,9 @@ kuralının aynısı).
 
 **Ad çözümü:** cümle kurulurken ad kimlikten çekilir — sonradan yeniden adlandırılan varlık
 yeni adıyla, silinen "(silinmiş)" görünür. `activity` etiketleri bu yüzden kopyalıyor (001).
-Kayan bellek penceresinde süre kısa, kabul. Olaylar bir gün kalıcı yazılırsa işlenenlere
-etiket anlık görüntüsü eklenir.
+**Açık risk:** kalıcı olaylar etiket anlık görüntüsü taşımıyor. Yeniden adlandırma ve
+silme geçmişteki okunur etiketi kaybettirir. Anlık görüntü eklemek kişisel veri
+değişmezini etkiler; ayrı karar gerekir, bugün otomatik eklenmez.
 
 ### 4.4 Zarf
 
@@ -199,21 +207,30 @@ pub struct Envelope {
 ## 5. Kenar: yayın
 
 ```rust
-// handler
-let mut tx = st.pool.begin().await?;
-let out = add_provider(&mut tx, material, &input).await?          // Logged<ProviderId>
-    .bind_async(async |p| choose_provider(&mut tx, material, p).await).await?;
-tx.commit().await?;                                               // §2.2: önce commit
-let (id, events) = out.into_parts();
-st.bus.publish(Envelope { actor: me.id, via, at: Utc::now(), events });
+// Domain fonksiyonu kendi transaction'ını commit etmiş olarak döner.
+let out = teams::create_team(&st, &me, body).await?;
+let value = emit(&st, &me, via, out);
 ```
 
-- `publish` yalnız handler'da çağrılır. Mevcut `Tx<'a>` takma adı
-  (`api/nodes.rs`, `api/teams.rs`) olduğu gibi kalır; `Logged` transaction'ı sarmaz.
-- Bellek içi değişiklik (izleyici başladı, kaydedici açıldı, `TreeIndex` yenilendi):
-  aynı `Logged` dönüşü, transaction yok, değişiklik bitince `publish`.
-- Veriyolu ve halka tampon bu belgenin dışında (KNOW-397 §1: `VecDeque` + `RwLock`,
-  sayı + süre sınırı, `broadcast` değil).
+- `api::common::emit<T>(&AppState, &User, Via, Logged<T>) -> T`, `into_parts` ile
+  ayırır ve `Envelope { actor, via, at: Utc::now(), events }` yayınlar.
+- `Via` axum parts extractor: Host ilk etiketi `app` ise `Mobile`, aksi `Web`.
+  İç işler açıkça `System` verir; `crate::log` içindedir.
+- `EventBus::new(PgPool) -> EventBus`, `publish(&self, Envelope) -> ()` senkron,
+  beklemeden unbounded mpsc'ye yollar. Boş olay listesi kuyruğa girmez.
+- Tek arka plan abonesi zarf başına tek toplu INSERT yapar; tüm satırlar aynı
+  `envelope_id` ve sıfırdan başlayan `seq` taşır. actor FK değildir. İndeksler:
+  `(at)`, `(entity, verb, at)`, `(entity_id)`; göç `030_domain_events.sql` donuktur.
+- Yazma hatası `tracing::error!` üretir; HTTP sonucunu değiştirmez ve yeniden denenmez.
+  **Açık riskler:** commit ile kuyruk/yazıcı arasındaki çöküş olay kaybettirir;
+  unbounded kuyruk DB yavaşken belleği büyütür; saklama/budama yok, tablo büyür.
+  Bu, atomik outbox değildir; aynı-transaction outbox kararı reddedildi (KNOW-424).
+- SIGTERM/ctrl-c `with_graceful_shutdown` ile yeni HTTP kabulünü durdurur, sürmekte
+  olan istekleri bekler; ardından `EventBus::flush(&self).await` önceki zarfların
+  yazma denemelerini bekler. Zorla öldürme/SIGKILL için garanti yok. DB kesintisinde
+  flush başarı garantisi vermez, yalnız denemelerin tamamlanmasını bekler.
+- Bellek değişimi varsa DB commit sonrası yapılır; domain yayın yapmaz. Transaction
+  alan yardımcılarına açıkça geçer, `Logged` transaction'ı sarmaz.
 
 ## 6. Bileşim ve `into_inner` kapısı
 
@@ -232,6 +249,7 @@ yakalamaz (çağrı kullanım sayılır). Kapı clippy'de:
 # backend/clippy.toml
 disallowed-methods = [
   { path = "crate::log::Logged::into_inner", reason = "olay düşer; bind ya da into_parts" },
+  { path = "ekiptakip::log::Logged::into_inner", reason = "olay düşer; bind ya da into_parts" },
 ]
 ```
 
@@ -247,16 +265,16 @@ kazara giremez, her istisna grep'lenebilir.
 
 - `log.rs` içinde birim testi: monad yasaları, olay sırası, `bind_async` hata yolunda
   olayların düştüğü.
-- Ana yazma yollarında (sağlayıcı ekle/seç, malzeme durumu) handler testi: commit'ten sonra
+- Sonraki domain dönüşümleriyle bütünleşme ortamında hedef (sağlayıcı ekle/seç,
+  malzeme durumu) handler testi: commit'ten sonra
   veriyoluna beklenen olay dizisi düşüyor; geri alınan istekte hiçbir şey düşmüyor.
 
 ## 8. Alınmayacaklar
 
 - **Transaction'da biriktirici** (`Tx { events }` + `tx.emit`). Değerlendirildi, reddedildi:
   monad değer + olay taşır, olaylar fonksiyonun dönüşünde görünür kalır.
-- **Olayların kalıcı yazılması.** Pencere bellekte, yeniden başlatma siler — kabul.
 - **MCP denetim izi.** Kapsam dışı, düşürülmedi: MCP yazma araçları gelirse `via = Mcp`
-  olaylarını kalıcı yazan ayrı abone (KNOW-396, KNOW-397).
+  kanalı için ayrı yetki/sözleşme kararı gerekir (KNOW-396, KNOW-397).
 - **HTTP istek düzeyi loglama.** Gürültü; kaydedici editörü çöple dolar.
 - **Metin mesajlı makro** (`#[message = "did {x} to {y}"]`). İzleyici metni ayrıştırmak
   zorunda kalır, serbest metin §2.7'yi deler. Okunur cümle §4.3'te kenarda.
@@ -266,12 +284,50 @@ kazara giremez, her istisna grep'lenebilir.
   tipinden alır, yalnız `Ok`'ta yayar, imzayı gizlemez (`Result<Logged<T>>` elle yazılır).
   Bedel: ayrı `proc-macro` crate'i + `syn`/`quote`, makro çıktısına işaret eden hatalar.
   Açık `Logged::new(v, ev)` tek satır; 20–30 yazma fonksiyonundan sonra kalıp acıtırsa eklenir.
-- **Her yere birden geçiş.** `Logged` bir izleyicinin ihtiyaç duyduğu yazma yolundan
-  başlayarak kademeli girer.
+- **Her yere birden geçiş.** `Logged` teams örneğiyle başlar; hedef her domain yazma
+  fonksiyonudur, diğer alanlar sonraki işlerde dönüştürülür.
 
-## 9. Açık sorular
+## 9. Kararlar
 
-1. İlk KPI hangisi? Örnek "#tedarikçi bulundu" — `(Provider, Added)` mı,
-   `(Material, Changed chosen_provider_id)` mi, `(Material, Changed state → 3)` mü?
-2. Modül adı: `crate::log` (`tracing` ile karışabilir) mı, `crate::domain_log` mu?
-3. `Via`'da `Mobile` ayrı mı (Host'tan belli), yoksa `Web` yeter mi?
+1. İlk KPI bu temelin kapsamında değil; bugün tüketici yok. Alan olayları gelecekte
+   bu üç ayrı ölçümü de mümkün kılar; aynı anlamda sayılmazlar.
+2. Modül adı `crate::log`; `tracing` uygulamanın teknik günlüğüdür.
+3. `Via::Mobile` ayrıdır, Host ilk etiketinden çıkarılır; `Web` ve `System` de vardır.
+
+## 10. Domain dönüşümü kuralları
+
+Sonraki dönüşümler bu sözleşmeyi korur (`teams.rs` çalışan örnek):
+
+1. Her domain yazma fonksiyonu `Result<Logged<T>>` döner; salt okumalar dönmez.
+   Üst fonksiyon transaction açar/commit eder, transaction alan yardımcı commit etmez.
+   Handler commit'ten sonra `emit(&st, &me, via, out)` çağırır. Yetki/okuma çağrıları
+   olduğu gibi kalır. Hata yolunda olay yayınlanmaz.
+2. Yazılan iş satırı başına olay: insert `Added`, açık delete `Deleted`; patch'te
+   yalnız gerçekten DEĞİŞEN her kolon için ayrı `Changed`. Aynı değer/idempotent
+   bağlantı olayı yoktur. Başlangıç kolonları Added olayında tek tek tekrarlanmaz.
+3. Küçük değerlerde gerçek `from/to`: durum/enum `Tag`, bayrak `Bool`, sayı `Int`,
+   kimlik `Id`, boş küçük değer `None`. Ad, e-posta, telefon, açıklama, renk gibi
+   serbest girdiler saklanmaz: `from: Withheld, to: Withheld`. Alan adı statik İngilizce.
+4. İlişki satırı varlıktır: `(TeamNode, Added, id: team,
+   refs: [(Of, Team, team), (With, Node, node)])`. Kendi UUID’si yoksa ana nesne
+   kimliği kullanılır (§4.1); toplu işlemde nesne başına olay üretilir.
+5. Silmede FK/trigger ile kaskad silinen çocuk satırlar için olay YOK; yalnız açıkça
+   silinen kökler. Pillar silmede iki açık DELETE olduğundan Pillar, ardından Team;
+   otomatik silinen Chat ve bağlantılar için olay yoktur. FK SET NULL yan etkileri
+   de ayrı Changed üretmez. Yeni team'de açık Chat INSERT'i Chat Added üretir.
+6. Olay sırası yazmaların yürütme sırasıdır; aynı patch içindeki kolon sırası SQL
+   SET sırasıdır. Pillar patch önce pillar kolonları, sonra özel team kolonları,
+   sonra banner yazar. Özel team eski değerleri ayrıca kilitlenip karşılaştırılır:
+   team'in description/color alanları bağımsız değişmiş olabilir.
+7. `activity`/duvar yazımı olay DEĞİL: zaten kalıcı insan günlüğü. Telemetri, giden
+   kuyruk ve günlük tabloları Entity kataloğundan hariçtir: activity, security_events,
+   mail_outbox, llm_calls, llm_call_bodies, llm_usage_daily, user_activity,
+   schema_migrations; domain_events de kendini günlüğe yazmaz.
+8. `into_inner` clippy ile yasaktır; `main.rs` crate düzeyinde disallowed_methods'ı
+   deny eder, clippy.toml yolu tanımlar. Clippy yerel tanımları paket adıyla
+   çözdüğünden `crate::…` yanında `ekiptakip::log::Logged::into_inner` de kayıtlıdır.
+   Geçici çağrı ile kapının derlemeyi düşürdüğü doğrulandı; çağrı kaldırıldı. İstisna gerekçeli allow gerektirir.
+
+Temel testleri DB'sizdir: monad yasaları/değer/olay sırası, async hata yolu,
+kurucular ve serileştirme kataloğu. Gerçek Postgres göçü ve check_api.sh'ye eklenen
+kalıcı olay sayısı kontrolü bütünleşme ortamında çalıştırılır.

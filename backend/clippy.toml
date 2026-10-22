@@ -1,3 +1,9 @@
 allow-unwrap-in-tests = true
 allow-expect-in-tests = true
 allow-panic-in-tests = true
+
+# Clippy yerel tanimi crate degil paket adiyla cozumler; iki yol da kayitli.
+disallowed-methods = [
+  { path = "crate::log::Logged::into_inner", reason = "olay duser; bind ya da into_parts" },
+  { path = "ekiptakip::log::Logged::into_inner", reason = "olay duser; bind ya da into_parts" },
+]

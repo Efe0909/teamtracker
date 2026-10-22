@@ -3,6 +3,8 @@
 //! TEK SUREC sart: agac indeksi surec bellekte (KNOW-85). Yatay olcekleme
 //! istenirse once TreeIndex tek yaziciya tasinmali.
 
+#![deny(clippy::disallowed_methods)]
+
 mod api;
 mod audit;
 mod auth;
@@ -19,6 +21,7 @@ mod domain;
 mod error;
 mod finance;
 mod llm;
+mod log;
 mod media;
 mod mentions;
 #[allow(dead_code)]
@@ -100,6 +103,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     //   TraceLayer -> denetim (403) -> CSRF kapisi -> yazma olaylari -> rotalar
     // Denetim CSRF'in disinda: kapinin reddi de bir 403. Yazma olaylari
     // CSRF'in ICINDE: reddedilen istek kimseyi uyandirmaz.
+    let bus = state.bus.clone();
     let app = api::router()
         .layer(axum::middleware::from_fn_with_state(state.clone(), realtime::publish_writes))
         .layer(axum::middleware::from_fn_with_state(state.clone(), csrf::gate))
@@ -109,6 +113,22 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     tracing::info!("dinleniyor: {addr}");
-    axum::serve(listener, app).await?;
+    let result = axum::serve(listener, app).with_graceful_shutdown(shutdown_signal()).await;
+    bus.flush().await;
+    result?;
     Ok(())
+}
+
+async fn shutdown_signal() {
+    let interrupt = async { let _ = tokio::signal::ctrl_c().await; };
+    #[cfg(unix)]
+    let terminate = async {
+        match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+            Ok(mut signal) => { signal.recv().await; }
+            Err(error) => { tracing::error!(%error, "SIGTERM dinlenemedi"); std::future::pending::<()>().await; }
+        }
+    };
+    #[cfg(not(unix))]
+    let terminate = std::future::pending::<()>();
+    tokio::select! { _ = interrupt => {}, _ = terminate => {} }
 }
