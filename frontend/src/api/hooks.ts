@@ -100,6 +100,7 @@ export const keys = {
 
 /** Rust `db/filters.rs` sozlesmesi. Gecersiz deger sunucuda sessizce duser. */
 export interface RecordQuery {
+  /** Cok degerli alanlar virgulle ayrilir ve sunucuda VEYA'lanir. */
   kind?: string;
   status?: string;
   priority?: string;
@@ -107,6 +108,9 @@ export interface RecordQuery {
   person?: string;
   node?: string;
   pillar?: string;
+  /** Son tarih araligi (YYYY-MM-DD, dahil): kaydin ya da acik eyleminin tarihi. */
+  due_from?: string;
+  due_to?: string;
   search?: string;
   quick?: string;
   sort?: string;

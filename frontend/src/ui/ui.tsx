@@ -369,6 +369,74 @@ export function Picker<V>(props: {
   );
 }
 
+/** Cok secimli liste (filtre cipleri): secenek tiklaninca isaretlenir, liste ACIK kalir;
+ *  bos secim = "hepsi". Cok secenekte arama kutusu. Tetik icerigi cagirandan (`children`). */
+export function MultiPicker(props: {
+  options: Option<string>[];
+  value: string[];
+  onChange: (v: string[]) => void;
+  label: string;
+  children?: ReactNode;
+  look?: "field" | "chip";
+  active?: boolean;
+  search?: boolean;
+  empty?: string;
+  align?: "start" | "end";
+}) {
+  const [open, setOpen] = useState(false);
+  const { look = "chip" } = props;
+  const searchable = props.search ?? true;
+  const toggle = (v: string) =>
+    props.onChange(props.value.includes(v) ? props.value.filter((x) => x !== v) : [...props.value, v]);
+  return (
+    <RP.Root open={open} onOpenChange={setOpen}>
+      <RP.Trigger asChild>
+        <button
+          type="button"
+          className={cx(s.trigger, s[`look-${look}`], props.active === true && s.triggerOn)}
+          aria-label={`${props.label}: ${props.value.length === 0 ? "hepsi" : `${props.value.length} seçili`}`}
+        >
+          <span className={s.triggerVal}>{props.children}</span>
+          <Icon name="updown" size={14} />
+        </button>
+      </RP.Trigger>
+      <RP.Portal>
+        <RP.Content className={s.pop} align={props.align ?? "start"} sideOffset={6} collisionPadding={12}>
+          <Command label={props.label} loop>
+            {searchable && <Command.Input className={s.popSearch} placeholder={`${props.label} ara…`} autoFocus />}
+            <Command.List className={s.popList}>
+              <Command.Empty className={s.popEmpty}>{props.empty ?? "Sonuç yok"}</Command.Empty>
+              {props.options.map((o, i) => {
+                const on = props.value.includes(o.value);
+                return (
+                  <Command.Item
+                    key={o.value}
+                    value={`${i}`}
+                    keywords={[o.label, o.hint ?? ""]}
+                    className={s.popItem}
+                    data-on={on}
+                    onSelect={() => toggle(o.value)}
+                  >
+                    <span className={s.popBody}>
+                      <span className={s.popLabel}>{o.render ?? o.label}</span>
+                    </span>
+                    <span className={s.popCheck}>{on && <Icon name="check" size={14} />}</span>
+                  </Command.Item>
+                );
+              })}
+            </Command.List>
+          </Command>
+          {props.value.length > 0 && (
+            <div className={s.dact}>
+              <Button variant="ghost" size="sm" onClick={() => props.onChange([])}>Seçimi temizle</Button>
+            </div>
+          )}
+        </RP.Content>
+      </RP.Portal>
+    </RP.Root>
+  );
+}
+
 /** Serbest icerikli acilir yuzey (tarih secici gibi). Tetik tek eleman. */
 export function Popover(props: {
   trigger: ReactElement;
