@@ -165,7 +165,9 @@ function Favorites(p: {
 export function NodeTreePicker(props: {
   rootKey: RootKey;
   value: Uuid | null;
-  onChange: (id: Uuid) => void;
+  onChange?: (id: Uuid) => void;
+  /** Cok secim (filtre cipi): dugum tiklaninca isaretlenir/kalkar, liste ACIK kalir. */
+  multi?: { values: Uuid[]; onChange: (ids: Uuid[]) => void };
   /** Tetigin ve listenin erisilebilir adi. */
   label: string;
   look?: Look;
@@ -217,9 +219,15 @@ export function NodeTreePicker(props: {
   const toggle = (id: Uuid, to = !expanded.has(id)) =>
     setOpenIds(to ? [...new Set([...openIds, id])] : openIds.filter((x) => x !== id));
 
+  const selected = (id: Uuid) => (props.multi === undefined ? id === props.value : props.multi.values.includes(id));
   const pick = (id: Uuid) => {
+    if (props.multi !== undefined) {
+      const v = props.multi.values;
+      props.multi.onChange(v.includes(id) ? v.filter((x) => x !== id) : [...v, id]);
+      return;
+    }
     setOpen(false);
-    if (id !== props.value) props.onChange(id);
+    if (id !== props.value) props.onChange?.(id);
   };
 
   const onOpenChange = (v: boolean) => {
@@ -250,7 +258,7 @@ export function NodeTreePicker(props: {
           <Favorites nodes={nodes} favs={favs} onFav={toggleFav} value={props.value} q={q} pick={pick}
             {...(props.exclude === undefined ? {} : { skip: props.exclude })} />
           {rows.map((n) => (
-            <Row key={n.id} value={n.id} node={n} on={n.id === props.value} fav={favs.has(n.id)}
+            <Row key={n.id} value={n.id} node={n} on={selected(n.id)} fav={favs.has(n.id)}
               onFav={() => toggleFav(n.id)} onPick={() => pick(n.id)} disabled={props.exclude?.(n) === true}
               indent={n.depth - base}
               caret={

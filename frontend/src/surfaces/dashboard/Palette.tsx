@@ -12,12 +12,13 @@ import { Icon, type IconName } from "../../ui/icons";
 import { Dialog, KindTag, Status } from "../../ui/ui";
 import s from "./dashboard.module.css";
 import { href, type Route } from "./routes";
+import { presetQuery } from "./taskPresets";
 
 const PAGES: { label: string; icon: IconName; route: Route; keys: string[] }[] = [
   { label: "Panolar", icon: "home", route: { name: "home" }, keys: ["ana sayfa", "home"] },
   { label: "Görevler", icon: "tasks", route: { name: "tasks", query: {} }, keys: ["kayıtlar", "liste"] },
-  { label: "Geciken kayıtlar", icon: "alert", route: { name: "tasks", query: { quick: "overdue" } }, keys: ["gecikme"] },
-  { label: "Açık eylemlerim", icon: "bolt", route: { name: "tasks", query: { quick: "my_actions" } }, keys: ["benim"] },
+  { label: "Geciken kayıtlar", icon: "alert", route: { name: "tasks", query: presetQuery("overdue") }, keys: ["gecikme"] },
+  { label: "Görevlerim", icon: "bolt", route: { name: "tasks", query: presetQuery("mine") }, keys: ["benim", "eylem"] },
   { label: "Takımlar", icon: "teams", route: { name: "teams" }, keys: ["ekip"] },
   { label: "Bildirimler", icon: "bell", route: { name: "notifications" }, keys: ["haber", "okunmamış", "anıldım"] },
   { label: "Ekip", icon: "user", route: { name: "people" }, keys: ["kişi", "profil", "telefon", "doğum günü"] },
