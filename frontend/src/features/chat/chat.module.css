@@ -12,10 +12,10 @@
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: var(--line-strong);
-  opacity: 0.55;
-  -webkit-mask: url("./doodle.svg") center / 220px 220px repeat;
-  mask: url("./doodle.svg") center / 220px 220px repeat;
+  background: var(--dim);
+  opacity: 0.2;
+  -webkit-mask: url("./doodle.png") center / 480px 300px repeat;
+  mask: url("./doodle.png") center / 480px 300px repeat;
 }
 .wrap > * {
   position: relative;
