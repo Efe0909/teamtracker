@@ -30,31 +30,6 @@
 .grip[data-drag="true"]::after {
   background: var(--acc);
 }
-.toggle {
-  position: absolute;
-  top: 12px;
-  left: -13px;
-  width: 26px;
-  height: 26px;
-  display: grid;
-  place-items: center;
-  padding: 0;
-  border: 1px solid var(--line);
-  border-radius: 50%;
-  background: var(--panel);
-  color: var(--dim);
-  cursor: pointer;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.edge:hover .toggle,
-.toggle:focus-visible,
-.edge[data-open="false"] .toggle {
-  opacity: 1;
-}
-.toggle:hover {
-  color: var(--txt);
-}
 /* dar ekran: ust cubukta (aramanin solunda) yuzen dugme; panel acikken dugme panelin soluna gecer */
 .fab {
   position: fixed;
@@ -89,6 +64,11 @@
 }
 .toggleBtn:hover {
   background: var(--panel2);
+}
+.toggleBtn[aria-pressed="true"] {
+  background: var(--acc-bg);
+  border-color: var(--acc-soft);
+  color: var(--acc-strong);
 }
 .backdrop {
   position: fixed;

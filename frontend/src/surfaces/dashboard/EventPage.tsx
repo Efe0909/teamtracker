@@ -99,7 +99,7 @@ function EventView({ e }: { e: EventDetail }) {
       </nav>
       <div className={s.recordBody} {...side.props}>
         <SideEdge panel={side} />
-        <div className={s.recordMain}>
+        <div className={cx(s.recordMain, s.withDock)}>
           <div className={s.recordInner}>
             <Requests e={e} />
             <Head e={e} />
@@ -165,22 +165,30 @@ function EventView({ e }: { e: EventDetail }) {
           </Members>
         </aside>
       </div>
-      {/* Etkinlik sohbeti: ekranin altinda, Gmail/Instagram gibi acilir-kapanir kutu. */}
-      <section className={s.chatDock} data-open={chatOpen} aria-label="Sohbet">
-        <div className={s.chatDockHead}>
-          <button type="button" className={s.chatDockToggle} aria-expanded={chatOpen} onClick={() => setChatOpen(!chatOpen)}>
-            <Icon name="chat" size={16} /> Sohbet
-            <Icon name={chatOpen ? "down" : "up"} size={14} />
-          </button>
-          <ChatBell chatId={e.chat_id} />
-        </div>
-        {chatOpen && (
-          <div className={s.chatDockBody}>
+      {/* Etkinlik sohbeti: sag altta kucuk hap; tiklaninca kart olarak acilir. */}
+      {chatOpen ? (
+        <section className={s.chatCard} aria-label="Sohbet">
+          <div className={s.chatCardHead}>
+            <Icon name="chat" size={16} /> <b>Sohbet</b>
+            <span className={s.grow} />
+            <ChatBell chatId={e.chat_id} />
+            <IconButton icon="down" label="Sohbeti küçült" onClick={() => setChatOpen(false)} />
+          </div>
+          <div className={s.chatCardBody}>
             <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
               empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
           </div>
-        )}
-      </section>
+        </section>
+      ) : (
+        <button type="button" className={s.chatPill} onClick={() => setChatOpen(true)} aria-label="Sohbeti aç">
+          <Icon name="chat" size={16} /> Sohbet
+          <span className={r.stack}>
+            {e.participants.slice(0, 3).map((p) => (
+              <span key={p.user_id} className={r.stackItem}><Avatar user={L.user(p.user_id)} size={22} /></span>
+            ))}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

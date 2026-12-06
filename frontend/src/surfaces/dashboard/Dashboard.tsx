@@ -56,16 +56,16 @@ export default function Dashboard() {
   return (
     <div className={s.shell} data-drawer={drawer} data-folded={folded}>
       <a className={s.skip} href="#main">İçeriğe geç</a>
-      <Sidebar route={route} onSearch={() => setPalette(true)} onFold={() => setFolded(true)} />
-      {folded && (
-        <span className={s.foldOpen}>
-          <IconButton icon="chevron" label="Kenar çubuğunu aç" onClick={() => setFolded(false)} />
-        </span>
-      )}
+      <Sidebar route={route} onSearch={() => setPalette(true)} />
+      {/* Sabit yer: sol ust kose, acik ya da kapali hep ayni nokta (Claude masaustu gibi). */}
+      <span className={s.foldOpen}>
+        <IconButton icon="panelLeft" label={folded ? "Kenar çubuğunu aç" : "Kenar çubuğunu kapat"} aria-pressed={!folded}
+          onClick={() => setFolded(!folded)} />
+      </span>
       <button type="button" className={s.scrim} aria-label="Menüyü kapat" tabIndex={-1} onClick={() => setDrawer(false)} />
       <div className={s.column}>
         <header className={s.mobileBar}>
-          <IconButton icon="sliders" label="Menü" onClick={() => setDrawer(true)} />
+          <IconButton icon="panelLeft" label="Menü" onClick={() => setDrawer(true)} />
           <Brand />
           <IconButton icon="search" label="Ara" onClick={() => setPalette(true)} />
         </header>
@@ -133,7 +133,7 @@ function Brand() {
   );
 }
 
-function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => void; onFold: () => void }) {
+function Sidebar({ route, onSearch }: { route: Route; onSearch: () => void }) {
   const L = useLookup();
   const unread = useNotifications().data?.unread ?? 0;
   const prefs = useNavPrefs();
@@ -225,9 +225,6 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
       <div className={s.sideTop}>
         <Brand />
         <span className={s.ver}>v{L.meta.version ?? __APP_VERSION__}</span>
-        <span className={s.foldBtn}>
-          <IconButton icon="back" label="Kenar çubuğunu daralt" onClick={onFold} />
-        </span>
       </div>
 
       <button type="button" className={s.searchBtn} onClick={onSearch}>
