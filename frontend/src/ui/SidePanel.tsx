@@ -2,7 +2,7 @@
 // kenardaki dugme ac/kapa. Kullanim: kapsayiciya `{...panel.props}` + `position: relative`,
 // icine `<SideEdge panel={panel} />`; kapali iken kapsayici `data-side="closed"`.
 
-import { useRef, type CSSProperties, type PointerEvent } from "react";
+import { useRef, useState, useSyncExternalStore, type CSSProperties, type PointerEvent } from "react";
 import { useStored } from "../lib/stored";
 import { Icon } from "./icons";
 import s from "./SidePanel.module.css";
@@ -12,13 +12,30 @@ const MIN_W = 300;
 const MAX_W = 640;
 const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
 
+// Dar ekranda panel yana dizilmez: varsayilan KAPALI, dugmeyle icerigin ustune acilir ("sheet").
+const NARROW = "(max-width: 1000px)";
+const narrowQuery = () => window.matchMedia(NARROW);
+function useNarrow(): boolean {
+  return useSyncExternalStore(
+    (fn) => { const m = narrowQuery(); m.addEventListener("change", fn); return () => m.removeEventListener("change", fn); },
+    () => narrowQuery().matches,
+    () => false,
+  );
+}
+
 export function useSidePanel(key = "side", defaultWidth = DEFAULT_W) {
   const [w, setW] = useStored(`${key}.width`, defaultWidth);
-  const [open, setOpen] = useStored(`${key}.open`, true);
+  const [stored, setStored] = useStored(`${key}.open`, true);
+  const [sheet, setSheet] = useState(false);
+  const narrow = useNarrow();
   const width = clamp(w);
+  const open = narrow ? sheet : stored;
   return {
-    width, defaultWidth, setWidth: (v: number) => setW(clamp(v)), open, setOpen,
-    props: { "data-side": open ? "open" : "closed", style: { "--side-w": `min(${width}px, 42%)` } as CSSProperties },
+    width, defaultWidth, setWidth: (v: number) => setW(clamp(v)), open, narrow, setOpen: narrow ? setSheet : setStored,
+    props: {
+      "data-side": narrow ? (sheet ? "sheet" : "closed") : stored ? "open" : "closed",
+      style: { "--side-w": `min(${width}px, 42%)` } as CSSProperties,
+    },
   };
 }
 export type SidePanel = ReturnType<typeof useSidePanel>;
@@ -39,6 +56,17 @@ export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: Si
     drag.current = null;
     delete e.currentTarget.dataset["drag"];
   };
+  if (panel.narrow) {
+    return (
+      <>
+        {panel.open && <div className={s.backdrop} onClick={() => panel.setOpen(false)} aria-hidden="true" />}
+        <button type="button" className={s.fab} data-open={panel.open} aria-expanded={panel.open}
+          aria-label={panel.open ? `${label} kapat` : `${label} aç`} onClick={() => panel.setOpen(!panel.open)}>
+          <Icon name="panel" size={18} />
+        </button>
+      </>
+    );
+  }
   return (
     <div className={s.edge} data-open={panel.open} style={{ right: `calc(${panel.open ? "var(--side-w)" : "0px"} + ${offset}px)` }}>
       {panel.open && (
@@ -48,7 +76,7 @@ export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: Si
       )}
       <button type="button" className={s.toggle} aria-expanded={panel.open}
         aria-label={panel.open ? `${label} kapat` : `${label} aç`} onClick={() => panel.setOpen(!panel.open)}>
-        <Icon name="chevron" size={14} />
+        <Icon name="panel" size={14} />
       </button>
     </div>
   );

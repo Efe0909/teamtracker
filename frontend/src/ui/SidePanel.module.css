@@ -52,14 +52,33 @@
 .edge[data-open="false"] .toggle {
   opacity: 1;
 }
-.edge[data-open="false"] .toggle {
-  transform: scaleX(-1);
-}
 .toggle:hover {
   color: var(--txt);
 }
-@media (max-width: 760px) {
-  .edge {
-    display: none;
-  }
+/* dar ekran: sag altta yuzen dugme; panel acikken dugme panelin soluna gecer */
+.fab {
+  position: fixed;
+  right: 14px;
+  bottom: 16px;
+  z-index: 76;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-lg);
+  background: var(--panel);
+  color: var(--txt);
+  box-shadow: var(--sh-lg);
+  cursor: pointer;
+}
+.fab[data-open="true"] {
+  right: calc(min(92vw, 440px) + 8px);
+}
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: var(--backdrop);
 }
