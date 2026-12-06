@@ -10,6 +10,7 @@ import { useLookup } from "../../lib/lookup";
 import { mergeOrder, moveTo } from "../../lib/order";
 import { navigate, useLocation } from "../../lib/router";
 import { useStored } from "../../lib/stored";
+import { UiModeProvider } from "../../lib/uiMode";
 import { Icon } from "../../ui/icons";
 import { Avatar, cx, IconButton, Kbd, Link, Menu, MenuItem, MenuSep } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
@@ -54,6 +55,7 @@ export default function Dashboard() {
   }, []);
 
   return (
+    <UiModeProvider>
     <div className={s.shell} data-drawer={drawer} data-folded={folded}>
       <a className={s.skip} href="#main">İçeriğe geç</a>
       <Sidebar route={route} onSearch={() => setPalette(true)} />
@@ -75,6 +77,7 @@ export default function Dashboard() {
       </div>
       <Palette open={palette} onOpenChange={setPalette} />
     </div>
+    </UiModeProvider>
   );
 }
 

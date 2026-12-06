@@ -25,7 +25,7 @@ export function NewRecordForm(props: {
   const L = useLookup();
   const m = useCreateRecord();
   const [err, setErr] = useState<string | null>(null);
-  const [kind, setKind] = useState<RecordKind>("issue");
+  const [kind, setKind] = useState<RecordKind>("task");
   const [title, setTitle] = useState("");
   const units = useNodesOf("units");
   const [unit, setUnit] = useState<string>(props.defaults?.unit_id ?? units[0]?.id ?? "");

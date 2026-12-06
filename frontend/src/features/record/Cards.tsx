@@ -70,11 +70,6 @@ export function Cards({ d }: { d: RecordDetail }) {
         <Card key={c.id} d={d} c={c} layout={layout} first={i === 0} last={i === d.cards.length - 1} busy={order.isPending}
           onMove={(dir) => move(i, dir)} />
       ))}
-      {d.cards.length === 0 && (
-        <div className={s.box}>
-          <span className={s.boxEmpty}>Kart yok. Toplantı, görsel ya da gönüllü havuzu gerekiyorsa “Kart ekle”.</span>
-        </div>
-      )}
     </section>
   );
 }

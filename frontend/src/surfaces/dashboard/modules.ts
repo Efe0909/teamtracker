@@ -3,6 +3,7 @@
 // widget secimi cihaza ozel (useStored), sunucuya gitmez.
 
 import { useStored } from "../../lib/stored";
+import { useAdvanced } from "../../lib/uiMode";
 import type { Lookup } from "../../lib/lookup";
 import type { IconName } from "../../ui/icons";
 import type { Route } from "./routes";
@@ -23,6 +24,9 @@ export interface AppModule {
   defaultOn: boolean;
   /** Yoksa herkes gorur; uc yine kendisi kontrol eder. */
   allowed?: (L: Lookup) => boolean;
+  /** Basit kipte kenar cubugundan cikar (spec/18). Rota acik kalir: ⌘K ve baglanti calisir.
+   *  `allowed` (rol) ile ayri eksen: biri yetki, oteki yogunluk. */
+  advanced?: true;
   widget?: { key: WidgetKey; label: string };
 }
 
@@ -56,11 +60,11 @@ export const MODULES: readonly AppModule[] = [
   {
     route: { name: "pillars" }, icon: "pin", label: "Pillar'lar", match: ["pillars"],
     title: "Pillar'lar", desc: "Kesişen sorumluluk alanları: kendi takımı, sohbeti ve kayıtları.", defaultOn: false,
-    widget: { key: "pillars", label: "Pillar listesi" },
+    widget: { key: "pillars", label: "Pillar listesi" }, advanced: true,
   },
   {
     route: { name: "tree" }, icon: "tree", label: "Veri yönetimi", match: ["tree"],
-    title: "Veri Yönetimi", desc: "Yapı: düğüm ekle, adlandır, taşı, pasifleştir.", defaultOn: false,
+    title: "Veri Yönetimi", desc: "Yapı: düğüm ekle, adlandır, taşı, pasifleştir.", defaultOn: false, advanced: true,
   },
   {
     route: { name: "admin" }, icon: "lock", label: "Yönetim", match: ["admin", "llmProfile", "llmTask"],
@@ -75,11 +79,13 @@ export const available = (L: Lookup): AppModule[] => MODULES.filter((m) => m.all
 export function useNavPrefs() {
   const [shown, setShown] = useStored<Record<string, boolean>>("nav.shown", {});
   const [widgets, setWidgets] = useStored<Record<string, boolean>>("nav.widgets", {});
+  // Basit kip: gelismis moduller ve widget'lar cikar; kisinin secimi silinmez, geri donunce gelir.
+  const adv = useAdvanced();
   return {
     /** Panolar her zaman gorunur: kapatinca kisi ana sayfaya donemez. */
-    isShown: (m: AppModule) => m.route.name === "home" || (shown[m.route.name] ?? m.defaultOn),
+    isShown: (m: AppModule) => m.route.name === "home" || ((adv || m.advanced === undefined) && (shown[m.route.name] ?? m.defaultOn)),
     setShown: (m: AppModule, v: boolean) => setShown({ ...shown, [m.route.name]: v }),
-    hasWidget: (k: WidgetKey) => widgets[k] ?? false,
+    hasWidget: (k: WidgetKey) => adv && (widgets[k] ?? false),
     setWidget: (k: WidgetKey, v: boolean) => setWidgets({ ...widgets, [k]: v }),
   };
 }

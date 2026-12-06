@@ -13,6 +13,8 @@ export const PRESETS = [
   { value: "unassigned", label: "Atanmamış" },
 ] as const;
 export type PresetKey = (typeof PRESETS)[number]["value"];
+/** Basit kipte gorunen hazir gorunumler (spec/18); digerleri cip olarak yine kurulabilir. */
+export const SIMPLE_PRESETS: readonly PresetKey[] = ["all", "mine", "overdue"];
 
 /** Kapatilmamis her durum. */
 export const OPEN_STATUSES = "open,in_progress,pending";

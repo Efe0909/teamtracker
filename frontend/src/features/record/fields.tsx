@@ -9,6 +9,7 @@ import { usePatchRecord } from "../../api/hooks";
 import type { AccessMode, IsoDate, RecordDetail, RecordPatch } from "../../api/types";
 import { isDone, KIND, PRIORITY, PRIORITY_ORDER, STATUS, STATUS_ORDER } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { DateField } from "../../ui/DateField";
 import { QualityNote } from "./QualityNote";
 import { MarkdownField } from "../../ui/MarkdownField";
@@ -36,6 +37,7 @@ export function Properties({ d }: { d: RecordDetail }) {
   const toast = useToast();
   const m = usePatchRecord(r.id);
   const ro = !d.access.can_edit;
+  const adv = useAdvanced();
 
   // Geri al: ayni alani onceki degerine dondur (spec/16 Y6).
   const save = (p: RecordPatch, undo: RecordPatch) =>
@@ -100,6 +102,8 @@ export function Properties({ d }: { d: RecordDetail }) {
           options={PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> }))}
           onChange={(v) => save({ field: "priority", value: v }, { field: "priority", value: r.priority })} />
       </Row>
+      {/* Basit kip (spec/18): takim, pillar, erisim, tur gizli; deger API'de aynen durur. */}
+      {adv && <>
       <Row icon="teams" label="Takım">
         <Picker look="prop" label="Takım" disabled={ro} busy={m.isPending} value={r.team_id}
           options={[
@@ -108,11 +112,13 @@ export function Properties({ d }: { d: RecordDetail }) {
           ]}
           onChange={(v) => save({ field: "team_id", value: v }, { field: "team_id", value: r.team_id })} />
       </Row>
+      </>}
       <Row icon="tree" label="Konu">
         <NodeTreePicker rootKey="units" look="prop" label="Konu" disabled={ro || m.isPending} value={r.unit_id}
           onChange={(v) => save({ field: "unit_id", value: v }, { field: "unit_id", value: r.unit_id })} />
       </Row>
       {/* Pillar ORTOGONAL: agacta degil, ayri tablo (spec/22); konudan bagimsiz secilir. */}
+      {adv && <>
       <Row icon="pin" label="Pillar">
         <Picker look="prop" label="Pillar" disabled={ro} busy={m.isPending} value={r.pillar_id}
           options={[
@@ -133,6 +139,7 @@ export function Properties({ d }: { d: RecordDetail }) {
       <Row icon="inbox" label="Tür">
         <span className={s.propStatic}>{KIND[r.kind]}</span>
       </Row>
+      </>}
       <Dialog open={closing} onClose={() => setClosing(false)} title="Kaydı kapat">
         <div className={ui.formStack}>
           <div className={ui.field}>

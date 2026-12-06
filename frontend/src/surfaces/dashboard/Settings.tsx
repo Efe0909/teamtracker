@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { NotifyForm } from "../../features/profile/NotifySettings";
 import { ProfileForm } from "../../features/profile/ProfileDialog";
 import { setTheme, useTheme, type Theme } from "../../lib/theme";
+import { useAdvanced, useUiModePref, type UiMode } from "../../lib/uiMode";
 import { Button, Segmented } from "../../ui/ui";
 import { useLookup } from "../../lib/lookup";
 import { Icon, type IconName } from "../../ui/icons";
@@ -33,7 +34,10 @@ export function Settings({ section }: { section: SettingsSection }) {
   useEffect(() => {
     document.title = "Ayarlar — EkipTakip";
   }, []);
-  const cur = SECTIONS.find((x) => x.key === section) ?? SECTIONS[0]!;
+  // Basit kipte kenar cubugu sabit (modules.ts); ayari da gizli.
+  const adv = useAdvanced();
+  const sections = SECTIONS.filter((x) => adv || x.key !== "sidebar");
+  const cur = sections.find((x) => x.key === section) ?? sections[0]!;
   return (
     <div className={s.page}>
       <div className={s.pageHead}>
@@ -41,7 +45,7 @@ export function Settings({ section }: { section: SettingsSection }) {
       </div>
       <div className={s.setLayout}>
         <nav className={s.setNav} aria-label="Ayar bölümleri">
-          {SECTIONS.map((x) => (
+          {sections.map((x) => (
             <Link key={x.key} href={href({ name: "settings", section: x.key })}
               className={cx(s.nav, x.key === cur.key && s.navOn)} aria-current={x.key === cur.key ? "page" : undefined}>
               <Icon name={x.icon} size={16} />
@@ -76,8 +80,14 @@ const THEME_OPTS: { value: Theme; label: string }[] = [
 // Kenar cubugu secimleri (nav.*) ve tema sifirlanmaz.
 const LAYOUT_KEYS = /^ekiptakip\.ui\.(table\.|sort\.|side\.(width|open)|events\.(width|open)|widgets\.|cards\.|record\.props|event\.members|nodes\.open)/;
 
+const MODE_OPTS: { value: UiMode; label: string }[] = [
+  { value: "simple", label: "Basit" },
+  { value: "advanced", label: "Gelişmiş" },
+];
+
 function AppearanceSection() {
   const theme = useTheme();
+  const [mode, setMode] = useUiModePref();
   const reset = () => {
     for (const k of Object.keys(localStorage)) if (LAYOUT_KEYS.test(k)) localStorage.removeItem(k);
     window.location.reload();
@@ -89,12 +99,19 @@ function AppearanceSection() {
         <div style={{ display: "flex" }}><Segmented<Theme> label="Tema" options={THEME_OPTS} value={theme} onChange={setTheme} /></div>
       </div>
       <div className={ui.field}>
+        <span>Arayüz</span>
+        <span className={ui.fieldHint}>
+          Basit: günlük iş için gereken alanlar. Gelişmiş: takım, pillar, tür ve erişim gibi ayrıntılar, ek filtreler ve kenar çubuğu ayarları.
+        </span>
+        <div style={{ display: "flex" }}><Segmented<UiMode> label="Arayüz" options={MODE_OPTS} value={mode} onChange={setMode} /></div>
+      </div>
+      {mode === "advanced" && <div className={ui.field}>
         <span>Yerleşim</span>
         <span className={ui.fieldHint}>
           Sütun genişlikleri, tablo sıralamaları, yan panel boyutu ve daraltılmış kartlar varsayılana döner.
         </span>
         <div><Button onClick={reset}>Yerleşimi sıfırla</Button></div>
-      </div>
+      </div>}
     </div>
   );
 }

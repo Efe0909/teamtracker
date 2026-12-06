@@ -6,6 +6,7 @@ import { useAddAction, useParticipant, usePin, usePatchAction, usePatchRecord } 
 import type { Action, ActionPatch, RecordDetail } from "../../api/types";
 import { ACTION_STATUS, ACTION_STATUS_ORDER, ago, formatDay, isDone } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { useStored } from "../../lib/stored";
 import { Icon } from "../../ui/icons";
 import { Avatar, Button, cx, Dialog, IconButton, KindTag, Picker, Popover, PriorityTag, Status, ui, useToast, Who, type Option } from "../../ui/ui";
@@ -225,6 +226,7 @@ export function CollapsibleProps({ d, children }: { d: RecordDetail; children: R
   const r = d.record;
   const owner = L.user(r.owner_id);
   const pillar = L.pillar(r.pillar_id)?.name;
+  const adv = useAdvanced();
   return (
     <div className={s.propsPanel}>
       <button type="button" className={s.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -240,8 +242,8 @@ export function CollapsibleProps({ d, children }: { d: RecordDetail; children: R
             <PriorityTag priority={r.priority} bare />
             <Who user={owner} empty="Sorumlusuz" size={18} />
             <span className={s.muted}>{r.due_date === null ? "Tarihsiz" : formatDay(r.due_date)}</span>
-            {pillar !== undefined && <span className={s.muted}>{pillar}</span>}
-            <KindTag kind={r.kind} />
+            {adv && pillar !== undefined && <span className={s.muted}>{pillar}</span>}
+            {adv && <KindTag kind={r.kind} />}
             <Status status={r.status} />
           </span>
         )}
@@ -352,9 +354,6 @@ export function ActionList({ d }: { d: RecordDetail }) {
         </span>
       </div>
       <div className={s.box}>
-        {d.actions.length === 0 && (
-          <span className={s.boxEmpty}>{ro ? "Henüz eylem yok." : "Henüz eylem yok. Kim ne yapacaksa aşağıya ekle."}</span>
-        )}
         {d.actions.length > 0 && <ul className={s.actions}>{[...open, ...done].map(row)}</ul>}
         {!ro && <AddAction d={d} />}
       </div>

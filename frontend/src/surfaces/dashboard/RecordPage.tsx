@@ -14,6 +14,7 @@ import { Cards } from "../../features/record/Cards";
 import { JoinBanner, RestrictedSkeleton } from "../../features/record/Join";
 import { ActionList, BallLine, CollapsibleProps, QuickAction, ReadOnlyNote, RecordHead } from "../../features/record/parts";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { navigate, useLocation } from "../../lib/router";
 import { Icon } from "../../ui/icons";
 import { Link, Loading } from "../../ui/ui";
@@ -26,6 +27,7 @@ export function RecordPage({ id }: { id: Uuid }) {
   const side = useSidePanel();
   const L = useLookup();
   const q = useRecord(id);
+  const adv = useAdvanced();
   // `?mention=<ad>`: etkinlik kisilerinden "yaz" (DM yok — ikizin sohbetine anmayla
   // gelinir). Bir kez okunur, adresten silinir; yalniz bu kayda uygulanir.
   const loc = useLocation();
@@ -52,7 +54,8 @@ export function RecordPage({ id }: { id: Uuid }) {
     <div className={s.recordPage}>
       <nav className={s.crumb} aria-label="Konum">
         <Link href={href({ name: "tasks", query: {} })}>Görevler</Link>
-        {path.map((p, i) => (
+        {/* Basit kip (spec/18): konu yolu ve baslik yok; cubuk geri baglantisi + yan panel dugmesi. */}
+        {adv && path.map((p, i) => (
           <span key={i} style={{ display: "contents" }}>
             <Icon name="chevron" size={13} />
             {i === path.length - 1 ? (
@@ -62,8 +65,10 @@ export function RecordPage({ id }: { id: Uuid }) {
             )}
           </span>
         ))}
-        <Icon name="chevron" size={13} />
-        <b>{d.record.title}</b>
+        {adv && <>
+          <Icon name="chevron" size={13} />
+          <b>{d.record.title}</b>
+        </>}
         <SideToggle panel={side} />
       </nav>
       <div className={s.recordBody} {...side.props}>
@@ -80,7 +85,7 @@ export function RecordPage({ id }: { id: Uuid }) {
               <CollapsibleProps d={d}>
                 <Properties d={d} />
               </CollapsibleProps>
-              <BallLine d={d} />
+              {adv && <BallLine d={d} />}
             </div>
             {d.membership.restricted ? <RestrictedSkeleton label="Eylemler ve kartlar" /> : (
               <>
