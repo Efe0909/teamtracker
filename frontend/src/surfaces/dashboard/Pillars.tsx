@@ -6,19 +6,17 @@ import { useEffect, useState } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { pillarOps, useRecords, useTeam, useTeams, useTeamWrite } from "../../api/hooks";
 import type { MetaPillar, Uuid } from "../../api/types";
-import { Chat } from "../../features/chat/Chat";
-import { ChatBell } from "../../features/chat/ChatBell";
+import { ChatDock, useDockOpen } from "../../features/chat/ChatDock";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import { isDone } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
 import { Icon } from "../../ui/icons";
 import { MarkdownText } from "../../ui/MarkdownField";
-import { Avatar, Button, Dialog, Empty, Link, Loading, Tag, useToast } from "../../ui/ui";
+import { Avatar, Button, cx, Dialog, Empty, Link, Loading, Tag, useToast } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { Banner } from "./Banner";
 import { KpiSkeleton } from "./KpiSkeleton";
-import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 import { MembersWidget, RecordsWidget, TeamForm, TeamMark, useCanManageTeams } from "./Teams";
@@ -108,7 +106,7 @@ export function PillarPage({ id }: { id: Uuid }) {
 const PILLAR_WIDGETS = ["members", "records", "kpi"] as const;
 
 function PillarScreen({ p }: { p: MetaPillar }) {
-  const side = useSidePanel();
+  const [chatOpen, setChatOpen] = useDockOpen("pillar");
   const L = useLookup();
   const can = useCanManageTeams();
   const toast = useToast();
@@ -138,11 +136,9 @@ function PillarScreen({ p }: { p: MetaPillar }) {
         <Link href={href({ name: "pillars" })}>Pillar'lar</Link>
         <Icon name="chevron" size={13} />
         <b>{p.name}</b>
-        <SideToggle panel={side} />
       </nav>
-      <div className={s.recordBody} {...side.props}>
-        <SideEdge panel={side} />
-        <div className={s.recordMain}>
+      <div className={cx(s.recordBody, s.recordSolo)}>
+        <div className={cx(s.recordMain, s.withDock)}>
           <Banner team={team} can={can} />
           <div className={s.pageHead} style={{ marginBottom: 0, alignItems: "center" }}>
             <div className={s.teamHero} style={{ flex: 1, minWidth: 0 }}>
@@ -173,21 +169,17 @@ function PillarScreen({ p }: { p: MetaPillar }) {
             : <KpiSkeleton key={w} move={W.moveOf(w)} />,
           )}
         </div>
-        <aside className={s.recordSide} aria-label="Pillar sohbeti">
-          <div className={s.sideHead}>
-            <Icon name="chat" size={16} /> Pillar sohbeti
-            <ChatBell chatId={team.chat_id} />
-          </div>
-          <div className={s.sideBody}>
-            <Chat
-              chatId={team.chat_id}
-              canPost={member || L.meta.me.is_admin}
-              lockedText="Bu sohbete yalnız pillar takımı yazar."
-              empty="Sohbet boş. Pillar takımına bir not bırak."
-            />
-          </div>
-        </aside>
       </div>
+      <ChatDock
+        chatId={team.chat_id}
+        title="Pillar sohbeti"
+        open={chatOpen}
+        setOpen={setChatOpen}
+        canPost={member || L.meta.me.is_admin}
+        lockedText="Bu sohbete yalnız pillar takımı yazar."
+        empty="Sohbet boş. Pillar takımına bir not bırak."
+        onExpand={() => navigate(href({ name: "chats", id: team.chat_id }))}
+      />
       <Dialog open={creating} onClose={() => setCreating(false)} title={`Yeni kayıt — ${p.name}`} wide>
         <NewRecordForm
           defaults={{ pillar_id: p.id }}

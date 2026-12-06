@@ -23,6 +23,7 @@ import { EventPage } from "./EventPage";
 import { Events, EventMonth } from "./Events";
 import { Home } from "./Home";
 import { available, MODULES, useNavPrefs, type AppModule } from "./modules";
+import { Chats } from "./Chats";
 import { Notifications } from "./Notifications";
 import { People } from "./People";
 import { Palette } from "./Palette";
@@ -104,6 +105,8 @@ function Page({ route }: { route: Route }) {
       return <People />;
     case "notifications":
       return <Notifications />;
+    case "chats":
+      return <Chats active={route.id} />;
     case "admin":
       return <Admin />;
     case "settings":

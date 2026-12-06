@@ -1,0 +1,153 @@
+/* Sohbetlerim: solda konusma listesi, sagda acik konusma (Discord/Instagram tam sayfa gibi). */
+.page {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+}
+.list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--panel);
+}
+.listHead {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.listHead h1 {
+  margin: 0;
+  font-size: var(--fs-lg);
+}
+.search {
+  width: 100%;
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: var(--s-2);
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--r-md, 10px);
+  background: none;
+  font: inherit;
+  color: var(--txt);
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: var(--panel2);
+}
+.row[aria-current="true"] {
+  background: var(--panel2);
+  font-weight: 500;
+}
+.mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  border-radius: 50%;
+  background: var(--panel2);
+  color: var(--dim);
+}
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rowTop {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.when,
+.kind {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  font-weight: 400;
+  color: var(--dim);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+.paneHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 56px;
+  padding: 0 var(--s-3) 0 var(--s-4);
+  border-bottom: 1px solid var(--line);
+}
+.paneTitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.grow {
+  flex: 1;
+}
+.paneBody {
+  flex: 1;
+  min-height: 0;
+}
+.back {
+  display: none;
+}
+.none {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+@media (max-width: 900px) {
+  .page {
+    height: calc(100dvh - 52px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page[data-open="true"] > .list,
+  .page[data-open="false"] > .pane {
+    display: none;
+  }
+  .back {
+    display: inline-flex;
+  }
+}

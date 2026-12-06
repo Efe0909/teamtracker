@@ -6,8 +6,7 @@ import { useEffect, useState } from "react";
 import { ApiError } from "../../api/client";
 import { useRecord } from "../../api/hooks";
 import type { Uuid } from "../../api/types";
-import { Chat } from "../../features/chat/Chat";
-import { ChatBell } from "../../features/chat/ChatBell";
+import { ChatDock, useDockOpen } from "../../features/chat/ChatDock";
 import { DeleteButton } from "../../features/record/DeleteButton";
 import { Properties } from "../../features/record/fields";
 import { Cards } from "../../features/record/Cards";
@@ -16,14 +15,13 @@ import { ActionList, BallLine, CollapsibleProps, QuickAction, ReadOnlyNote, Reco
 import { useLookup } from "../../lib/lookup";
 import { navigate, useLocation } from "../../lib/router";
 import { Icon } from "../../ui/icons";
-import { Link, Loading } from "../../ui/ui";
+import { cx, Link, Loading } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
-import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 
 export function RecordPage({ id }: { id: Uuid }) {
-  const side = useSidePanel();
+  const [chatOpen, setChatOpen] = useDockOpen("record");
   const L = useLookup();
   const q = useRecord(id);
   // `?mention=<ad>`: etkinlik kisilerinden "yaz" (DM yok — ikizin sohbetine anmayla
@@ -35,6 +33,8 @@ export function RecordPage({ id }: { id: Uuid }) {
   });
   useEffect(() => {
     if (loc.searchParams.has("mention")) navigate(href({ name: "record", id }), { replace: true });
+    // Hazir anma varsa yazilacak yer gorunsun.
+    if (pre.text !== undefined) setChatOpen(true);
   }, []);
   const title = q.data?.record.title;
   useEffect(() => {
@@ -64,11 +64,9 @@ export function RecordPage({ id }: { id: Uuid }) {
         ))}
         <Icon name="chevron" size={13} />
         <b>{d.record.title}</b>
-        <SideToggle panel={side} />
       </nav>
-      <div className={s.recordBody} {...side.props}>
-        <SideEdge panel={side} />
-        <div className={s.recordMain}>
+      <div className={cx(s.recordBody, s.recordSolo)}>
+        <div className={cx(s.recordMain, s.withDock)}>
           <div className={s.recordInner}>
             <JoinBanner d={d} />
             <RecordHead d={d} showPath={false}
@@ -90,25 +88,20 @@ export function RecordPage({ id }: { id: Uuid }) {
             )}
           </div>
         </div>
-        <aside className={s.recordSide} aria-label="Sohbet">
-          <div className={s.sideHead}>
-            <Icon name="chat" size={16} /> Sohbet
-            <ChatBell chatId={d.record.chat_id} />
-          </div>
-          <div className={s.sideBody}>
-            {d.membership.restricted ? <RestrictedSkeleton label="Sohbet" /> : (
-              <Chat
-                chatId={d.record.chat_id}
-                canPost={d.access.can_edit}
-                lockedText="Bu kayıtta yazma yetkin yok."
-                empty="Henüz mesaj yok. İlk mesajı sen yaz."
-                tools={<QuickAction d={d} />}
-                prefill={pre.id === id ? pre.text : undefined}
-              />
-            )}
-          </div>
-        </aside>
       </div>
+      {!d.membership.restricted && (
+        <ChatDock
+          chatId={d.record.chat_id}
+          open={chatOpen}
+          setOpen={setChatOpen}
+          canPost={d.access.can_edit}
+          lockedText="Bu kayıtta yazma yetkin yok."
+          empty="Henüz mesaj yok. İlk mesajı sen yaz."
+          tools={<QuickAction d={d} />}
+          prefill={pre.id === id ? pre.text : undefined}
+          onExpand={() => navigate(href({ name: "chats", id: d.record.chat_id }))}
+        />
+      )}
     </div>
   );
 }
