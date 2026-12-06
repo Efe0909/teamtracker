@@ -4,7 +4,7 @@
 //
 // Veri /api/events'ten; suzme istemcide, liste kucuk.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { useCreateEvent, useEvents, useRecords } from "../../api/hooks";
 import type { EventSummary, IsoDate, RecordSummary, Uuid } from "../../api/types";
@@ -278,8 +278,9 @@ const monthFmt = new Intl.DateTimeFormat("tr", { month: "long", year: "numeric" 
 const monthOnlyFmt = new Intl.DateTimeFormat("tr", { month: "long" });
 const WEEKDAYS = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
 
-function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
-  const L = useLookup();
+/** Ay takvimi: gunde nokta, tikla → etkinlik. Etkinlik sayfasinin rayi ve kenar cubugu widget'i paylasir.
+ *  `lead` basligin soluna konur (ray'da kapatma dugmesi). */
+export function EventMonth({ events, lead }: { events: EventSummary[]; lead?: ReactNode }) {
   const now = new Date();
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const todayIso = toIsoDay(now);
@@ -289,12 +290,59 @@ function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: ()
 
   const y = month.getFullYear();
   const m = month.getMonth();
-  const lead = (month.getDay() + 6) % 7; // Pazartesi basli
+  const offset = (month.getDay() + 6) % 7; // Pazartesi basli
   const days = new Date(y, m + 1, 0).getDate();
   const cells: (IsoDate | null)[] = [
-    ...Array<null>(lead).fill(null),
+    ...Array<null>(offset).fill(null),
     ...Array.from({ length: days }, (_, i) => toIsoDay(new Date(y, m, i + 1))),
   ];
+
+  return (
+    <div className={s.evCal}>
+      <div className={s.evCalHead}>
+        {lead}
+        <strong>{monthFmt.format(month)}</strong>
+        <IconButton icon="back" label="Önceki ay" onClick={() => setMonth(new Date(y, m - 1, 1))} />
+        <IconButton icon="chevron" label="Sonraki ay" onClick={() => setMonth(new Date(y, m + 1, 1))} />
+      </div>
+      <div className={s.evGrid}>
+        {WEEKDAYS.map((d) => <span key={d} className={s.evWd}>{d}</span>)}
+        {cells.map((d, i) => {
+          if (d === null) return <span key={`x${i}`} />;
+          // Gunun etkinlikleri onem sirasinda: gune basmak en onemlisini acar,
+          // her nokta kendi etkinligini.
+          const list = [...(byDay.get(d) ?? [])].sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority));
+          const day = parseDay(d).getDate();
+          const top = list[0];
+          if (top === undefined) {
+            return <span key={d} className={s.evDay} data-today={d === todayIso}>{day}</span>;
+          }
+          return (
+            <span key={d} className={s.evDay} data-today={d === todayIso} data-has="true">
+              <Link href={href({ name: "event", id: top.id })} className={s.evDayLink}
+                title={list.map((e) => `${e.title} (${PRIORITY[e.priority]})`).join("\n")}>
+                {day}
+                <span className="visually-hidden">: {top.title}</span>
+              </Link>
+              <span className={s.evDots}>
+                {list.slice(0, 3).map((e) => (
+                  <Link key={e.id} href={href({ name: "event", id: e.id })} className={s.evCalDot} title={`${e.title} (${PRIORITY[e.priority]})`}>
+                    <span data-p={e.priority} />
+                    <span className="visually-hidden">{e.title}</span>
+                  </Link>
+                ))}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
+  const L = useLookup();
+  const todayIso = toIsoDay(new Date());
 
   // Ajanda: bugunden sonraki etkinlikler, ay basliklariyla.
   const upcoming = events
@@ -308,45 +356,7 @@ function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: ()
 
   return (
     <aside className={s.evRail} aria-label="Takvim">
-      <div className={s.evCal}>
-        <div className={s.evCalHead}>
-          <IconButton icon="chevron" label="Takvimi kapat" onClick={onClose} />
-          <strong>{monthFmt.format(month)}</strong>
-          <IconButton icon="back" label="Önceki ay" onClick={() => setMonth(new Date(y, m - 1, 1))} />
-          <IconButton icon="chevron" label="Sonraki ay" onClick={() => setMonth(new Date(y, m + 1, 1))} />
-        </div>
-        <div className={s.evGrid}>
-          {WEEKDAYS.map((d) => <span key={d} className={s.evWd}>{d}</span>)}
-          {cells.map((d, i) => {
-            if (d === null) return <span key={`x${i}`} />;
-            // Gunun etkinlikleri onem sirasinda: gune basmak en onemlisini acar,
-            // her nokta kendi etkinligini.
-            const list = [...(byDay.get(d) ?? [])].sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority));
-            const day = parseDay(d).getDate();
-            const top = list[0];
-            if (top === undefined) {
-              return <span key={d} className={s.evDay} data-today={d === todayIso}>{day}</span>;
-            }
-            return (
-              <span key={d} className={s.evDay} data-today={d === todayIso} data-has="true">
-                <Link href={href({ name: "event", id: top.id })} className={s.evDayLink}
-                  title={list.map((e) => `${e.title} (${PRIORITY[e.priority]})`).join("\n")}>
-                  {day}
-                  <span className="visually-hidden">: {top.title}</span>
-                </Link>
-                <span className={s.evDots}>
-                  {list.slice(0, 3).map((e) => (
-                    <Link key={e.id} href={href({ name: "event", id: e.id })} className={s.evCalDot} title={`${e.title} (${PRIORITY[e.priority]})`}>
-                      <span data-p={e.priority} />
-                      <span className="visually-hidden">{e.title}</span>
-                    </Link>
-                  ))}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-      </div>
+      <EventMonth events={events} lead={<IconButton icon="chevron" label="Takvimi kapat" onClick={onClose} />} />
 
       <div className={s.evAgenda}>
         {groups.size === 0 && <p className={s.dim}>Yaklaşan etkinlik yok.</p>}

@@ -19,10 +19,14 @@ export type Route =
   | { name: "tree" }
   | { name: "notifications" }
   | { name: "admin" }
+  | { name: "settings"; section: SettingsSection }
   // Yonetim > Veri isleme ve LLM: profil ve gorev ayrintisi tam sayfa (KNOW-112).
   | { name: "llmProfile"; id: Uuid }
   | { name: "llmTask"; feature: string }
   | { name: "notFound" };
+
+export const SETTINGS_SECTIONS = ["profile", "sidebar"] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const QUERY_KEYS = [
   "kind", "status", "priority", "team", "person", "node", "pillar", "due_from", "due_to", "search", "quick", "sort",
@@ -67,6 +71,9 @@ export function parse(url: URL): Route {
   if (a === "outcome-tree" && seg.length === 1) return { name: "tree" };
   if (a === "notifications" && seg.length === 1) return { name: "notifications" };
   if (a === "admin" && seg.length === 1) return { name: "admin" };
+  if (a === "settings" && seg.length === 1) return { name: "settings", section: "profile" };
+  const section = SETTINGS_SECTIONS.find((x) => x === b);
+  if (a === "settings" && section !== undefined && seg.length === 2) return { name: "settings", section };
   const [, , c, d] = seg;
   if (a === "admin" && b === "llm" && c === "profiles" && d !== undefined && seg.length === 4) return { name: "llmProfile", id: d };
   if (a === "admin" && b === "llm" && c === "tasks" && d !== undefined && seg.length === 4) return { name: "llmTask", feature: d };
@@ -103,6 +110,8 @@ export function href(r: Route): string {
       return "/notifications";
     case "admin":
       return "/admin";
+    case "settings":
+      return `/settings/${r.section}`;
     case "llmProfile":
       return `/admin/llm/profiles/${r.id}`;
     case "llmTask":

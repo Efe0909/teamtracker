@@ -35,7 +35,8 @@ export function ProfileDialog({ open, onClose }: { open: boolean; onClose: () =>
   );
 }
 
-function ProfileForm({ onDone }: { onDone: () => void }) {
+/** Dialog ve Ayarlar > Profil sayfasi ayni formu kullanir. */
+export function ProfileForm({ onDone }: { onDone?: () => void }) {
   const L = useLookup();
   const me = L.me;
   const m = usePatchProfile();
@@ -80,7 +81,7 @@ function ProfileForm({ onDone }: { onDone: () => void }) {
             avatar_id: avatar,
           },
           {
-            onSuccess: () => { toast({ text: "Profil kaydedildi", error: false }); onDone(); },
+            onSuccess: () => { toast({ text: "Profil kaydedildi", error: false }); onDone?.(); },
             onError: (x) => setErr(errorText(x)),
           },
         ), (x: unknown) => setErr(errorText(x)));
