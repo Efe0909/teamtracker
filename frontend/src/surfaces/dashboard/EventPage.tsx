@@ -31,6 +31,7 @@ import {
   PriorityTag, Status, Tag, TeamName, ui, useToast, Who,
 } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, nodeName, placeLabel, WIDGET, WIDGET_TYPES } from "./eventModel";
 import { Otf } from "./Otf";
@@ -65,6 +66,7 @@ export function EventPage({ id }: { id: string }) {
 }
 
 function EventView({ e }: { e: EventDetail }) {
+  const side = useSidePanel();
   const L = useLookup();
   const { run } = useRun();
   // Kayit secilmemis kayit widget'i sunucuya GITMEZ (record_id sart); kayit
@@ -72,6 +74,7 @@ function EventView({ e }: { e: EventDetail }) {
   const [pending, setPending] = useState<string[]>([]);
   // "Kisiye yaz": sohbet kutusuna hazir anma (Chat `prefill`).
   const [mention, setMention] = useState<string | undefined>(undefined);
+  const [chatOpen, setChatOpen] = useStored("event.chat.open", false);
   // Sablon widget'lari etkinlik acilirken gelir; eklemek/kaldirmak scope ister.
   // Kayit widget'i serbest (etkinligi duzenleyebilen herkes).
   const canStructure = L.can("manage_event_widgets");
@@ -89,11 +92,13 @@ function EventView({ e }: { e: EventDetail }) {
       <nav className={s.crumb} aria-label="Konum">
         <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
         <Icon name="chevron" size={13} />
-        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { tab: "pool" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
+        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
         <Icon name="chevron" size={13} />
         <b>{e.title}</b>
+        <SideToggle panel={side} />
       </nav>
-      <div className={s.recordBody}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
         <div className={s.recordMain}>
           <div className={s.recordInner}>
             <Requests e={e} />
@@ -154,20 +159,28 @@ function EventView({ e }: { e: EventDetail }) {
         </div>
         <aside className={cx(s.recordSide, s.evSide)} aria-label="Etkinlik özeti">
           <Timeline e={e} />
-          <People e={e} onTalk={setMention} />
-          <Teams e={e} onCreated={(rid) => link(rid)} />
-          <section className={s.evChat} aria-label="Sohbet">
-            <div className={s.sideHead}>
-              <Icon name="chat" size={16} /> Sohbet
-              <ChatBell chatId={e.chat_id} />
-            </div>
-            <div className={s.sideBody}>
-              <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
-                empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
-            </div>
-          </section>
+          <Members e={e}>
+            <People e={e} onTalk={(m) => { setMention(m); setChatOpen(true); }} />
+            <Teams e={e} onCreated={(rid) => link(rid)} />
+          </Members>
         </aside>
       </div>
+      {/* Etkinlik sohbeti: ekranin altinda, Gmail/Instagram gibi acilir-kapanir kutu. */}
+      <section className={s.chatDock} data-open={chatOpen} aria-label="Sohbet">
+        <div className={s.chatDockHead}>
+          <button type="button" className={s.chatDockToggle} aria-expanded={chatOpen} onClick={() => setChatOpen(!chatOpen)}>
+            <Icon name="chat" size={16} /> Sohbet
+            <Icon name={chatOpen ? "down" : "up"} size={14} />
+          </button>
+          <ChatBell chatId={e.chat_id} />
+        </div>
+        {chatOpen && (
+          <div className={s.chatDockBody}>
+            <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
+              empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
+          </div>
+        )}
+      </section>
     </div>
   );
 }
@@ -481,9 +494,11 @@ function LinkedRecord({ id, onRemove }: { id: Uuid; onRemove: (() => void) | und
 
 // --- sag sutun ---------------------------------------------------------------------
 
-function SideSec({ icon, title, action, children }: { icon: IconName; title: string; action?: ReactNode; children: ReactNode }) {
+function SideSec({ icon, title, action, children, className }: {
+  icon: IconName; title: string; action?: ReactNode; children: ReactNode; className?: string;
+}) {
   return (
-    <section className={s.evSideSec}>
+    <section className={cx(s.evSideSec, className)}>
       <h2 className={s.evSideHead}>
         <Icon name={icon} size={15} /> {title}
         {action}
@@ -507,7 +522,7 @@ function Timeline({ e }: { e: EventDetail }) {
   const ask = (cid: Uuid, action: CheckpointAction) =>
     run(eventOps.requestCheckpoint(cid, action), () => toast({ text: "Onay istendi", error: false }));
   return (
-    <SideSec icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
+    <SideSec className={s.evTimeSec} icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
       {e.checkpoints.length === 0 ? <span className={r.muted}>Checkpoint yok.</span> : (
         <ol className={s.evTimeline}>
           {e.checkpoints.map((c, i) => (
@@ -619,6 +634,21 @@ function AddPerson({ e, className, children }: { e: EventDetail; className: stri
       empty="Eklenecek kişi yok" onChange={(u) => run(eventOps.participant(e.id, u, true, null))}>
       {children}
     </Picker>
+  );
+}
+
+/** Kisiler + takimlar tek tusla acilir/kapanir (varsayilan kapali): sohbet yukari cikar. */
+function Members({ e, children }: { e: EventDetail; children: ReactNode }) {
+  const [open, setOpen] = useStored("event.members", false);
+  return (
+    <section className={s.evSideSec}>
+      <button type="button" className={s.evMembersBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="user" size={15} /> Kişiler ve takımlar
+        <span className={r.muted}>{e.participants.length} kişi · {e.team_ids.length} takım</span>
+        <Icon name={open ? "up" : "down"} size={14} />
+      </button>
+      {open && <div className={s.evMembersBody}>{children}</div>}
+    </section>
   );
 }
 

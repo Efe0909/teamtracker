@@ -906,7 +906,14 @@ a.row:hover {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 400px);
+  position: relative;
+}
+.recordBody[data-side="closed"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.recordBody[data-side="closed"] > .recordSide {
+  display: none;
 }
 .recordMain {
   padding: 28px 32px 48px;
@@ -965,10 +972,30 @@ a.row:hover {
     overflow: visible;
     padding: 20px 16px 32px;
   }
-  .recordSide {
-    height: 75dvh;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+}
+/* dar ekran: yan panel varsayilan kapali; "sheet" iken icerigin ustune acilir (SidePanel.tsx) */
+@media (max-width: 1000px) {
+  .recordBody > .recordSide,
+  .evLayout > .evRail {
+    display: none;
+  }
+  .recordBody[data-side="sheet"] > .recordSide,
+  .evLayout[data-side="sheet"] > .evRail {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 75;
+    width: min(92vw, 440px);
+    height: auto;
+    border-left: 1px solid var(--line);
+    box-shadow: var(--sh-lg);
+    overflow: auto;
+    background: var(--panel);
+  }
+  .evLayout[data-side="sheet"] > .evRail {
+    padding: 56px 12px 16px;
   }
 }
 
@@ -1343,17 +1370,59 @@ a.row:hover {
   padding: 0;
 }
 .person {
-  padding: 14px 16px;
+  padding: 10px 16px;
+}
+/* tablo satiri: onay | kisi | rol ve kapsam | son gorulme | bildirim | duzenle */
+.personGrid {
+  display: grid;
+  grid-template-columns: 20px minmax(180px, 1.2fr) minmax(0, 2fr) 96px 120px 76px;
+  align-items: center;
+  gap: 12px;
+}
+.personCols {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--dim);
+}
+.personWho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.personName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.personName > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.personName .dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .personGrid {
+    grid-template-columns: 20px minmax(0, 1fr) 76px;
+  }
+  .personCols,
+  .personSeen,
+  .personNotify,
+  .personHead .chips {
+    display: none;
+  }
 }
 .adminList > .person + .person {
   border-top: 1px solid var(--line);
 }
-.personHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+.personHead .chips {
+  margin: 0;
 }
 .dim {
   margin: 0;
@@ -1397,22 +1466,9 @@ a.row:hover {
   background: var(--err-bg);
 }
 .personEdit summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--acc-strong);
-  list-style: none;
-}
-.personEdit summary::-webkit-details-marker {
   display: none;
 }
-.personEdit[open] > summary {
-  margin-bottom: 12px;
-}
-.personEdit[open] {
+.personEdit {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1722,14 +1778,15 @@ a.row:hover {
 /* --- Etkinlik Planlama (Events.tsx): tablo + sag ray (takvim, ajanda) --- */
 .evLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 280px);
   gap: var(--s-6);
   align-items: start;
+  position: relative;
 }
-.evLayout[data-rail="false"] {
+.evLayout[data-side="closed"] {
   grid-template-columns: minmax(0, 1fr);
 }
-@media (max-width: 1100px) {
+@media (max-width: 1000px) {
   .evLayout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2119,11 +2176,66 @@ a.evMore:hover {
 .evSide {
   overflow: auto;
 }
+/* Zaman cizelgesi uzayinca kendi icinde kayar; sohbet kalan yuksekligi alir, asagi itilmez. */
+.evTimeSec {
+  flex: 0 1 auto;
+  max-height: 38%;
+  overflow: auto;
+}
+/* Etkinlik sohbeti: altta sabit acilir kutu (sag alt kose) */
+.chatDock {
+  position: fixed;
+  right: 24px;
+  bottom: 0;
+  z-index: 60;
+  width: min(380px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--panel);
+  box-shadow: var(--sh-lg);
+}
+.chatDock[data-open="true"] {
+  height: min(520px, 72dvh);
+}
+.chatDockHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-right: var(--s-3);
+}
+.chatDock[data-open="true"] .chatDockHead {
+  border-bottom: 1px solid var(--line);
+}
+.chatDockToggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 100%;
+  padding: 0 var(--s-4);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+}
+.chatDockToggle svg:last-child {
+  margin-left: auto;
+}
+.chatDockBody {
+  flex: 1;
+  min-height: 0;
+}
 .evChat {
   display: flex;
   flex-direction: column;
-  height: 34rem;
-  flex-shrink: 0;
+  flex: 1 0 22rem;
+  min-height: 22rem;
   border-bottom: 1px solid var(--line);
 }
 .evSideSec {
@@ -2140,6 +2252,32 @@ a.evMore:hover {
 }
 .evSideHead > :last-child:not(svg) {
   margin-left: auto;
+}
+.evMembersBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.evMembersBtn > .muted, .evMembersBtn > span:not(svg) {
+  margin-left: auto;
+  font-weight: 400;
+}
+/* ic bolumlerin kendi kenarligi/dolgusu kalkar: tek kutu */
+.evMembersBody {
+  margin-top: var(--s-3);
+}
+.evMembersBody > .evSideSec {
+  padding: var(--s-3) 0 0;
+  border-bottom: 0;
 }
 .evSideList {
   margin: 0;

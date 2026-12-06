@@ -34,8 +34,8 @@ it("bildirim ozeti gorunur, secilince toplu islem cubugu cikar", async () => {
       <LookupProvider meta={meta}><Admin /></LookupProvider>
     </QueryClientProvider>,
   );
-  expect(await screen.findByText("Bildirim: yalnız anmalar · sessiz 22:00–07:00 · 2 cihaz · 1 sohbet özel")).toBeTruthy();
-  expect(screen.getByText("Bildirim: her hareket · anlık bildirim cihazı yok")).toBeTruthy();
+  expect(await screen.findByTitle("Bildirim: yalnız anmalar · sessiz 22:00–07:00 · 2 cihaz · 1 sohbet özel")).toBeTruthy();
+  expect(screen.getByTitle("Bildirim: her hareket · anlık bildirim cihazı yok")).toBeTruthy();
   expect(screen.queryByRole("region", { name: "Toplu işlemler" })).toBeNull();
   fireEvent.click(screen.getByLabelText("Bora seç"));
   expect(screen.getByRole("region", { name: "Toplu işlemler" })).toBeTruthy();
