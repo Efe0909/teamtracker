@@ -67,6 +67,8 @@ pub struct InboxChat {
     record_id: Option<Uuid>,
     team_id: Option<Uuid>,
     event_id: Option<Uuid>,
+    /// "task" | "issue" (yalniz kayit sohbetinde): listede renk icin.
+    record_kind: Option<String>,
     can_post: bool,
     last_message: Option<String>,
     last_actor_id: Option<Uuid>,
@@ -82,22 +84,22 @@ pub async fn inbox(
     let rows: Vec<InboxChat> = sqlx::query_as(
         r#"WITH my_chats AS (
           SELECT t.chat_id, t.name as title, 'team' as kind,
-                 null::uuid as record_id, t.id as team_id, null::uuid as event_id
+                 null::uuid as record_id, t.id as team_id, null::uuid as event_id, null::text as record_kind
           FROM teams t
           WHERE EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = t.id AND m.user_id = $1)
           UNION ALL
-          SELECT e.chat_id, e.title, 'event' as kind, null::uuid, null::uuid, e.id
+          SELECT e.chat_id, e.title, 'event' as kind, null::uuid, null::uuid, e.id, null::text
           FROM events e
           WHERE e.owner_id = $1 OR e.created_by = $1
              OR EXISTS (SELECT 1 FROM event_participants p WHERE p.event_id = e.id AND p.user_id = $1)
           UNION ALL
-          SELECT r.chat_id, r.title, 'record' as kind, r.id as record_id, r.team_id, null::uuid
+          SELECT r.chat_id, r.title, 'record' as kind, r.id as record_id, r.team_id, null::uuid, r.kind
           FROM records r
           WHERE r.owner_id = $1 OR r.created_by = $1
              OR EXISTS (SELECT 1 FROM record_participants p WHERE p.record_id = r.id AND p.user_id = $1)
              OR EXISTS (SELECT 1 FROM team_members m WHERE m.team_id = r.team_id AND m.user_id = $1)
         )
-        SELECT c.chat_id, c.title, c.kind, c.record_id, c.team_id, c.event_id, true as can_post,
+        SELECT c.chat_id, c.title, c.kind, c.record_id, c.team_id, c.event_id, c.record_kind, true as can_post,
                m.body as last_message, m.author_id as last_actor_id, m.created_at as updated_at
         FROM my_chats c
         LEFT JOIN LATERAL (

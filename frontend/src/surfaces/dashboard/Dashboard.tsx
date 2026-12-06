@@ -23,6 +23,7 @@ import { EventPage } from "./EventPage";
 import { Events, EventMonth } from "./Events";
 import { Home } from "./Home";
 import { available, MODULES, useNavPrefs, type AppModule } from "./modules";
+import { Chats } from "./Chats";
 import { Notifications } from "./Notifications";
 import { People } from "./People";
 import { Palette } from "./Palette";
@@ -38,7 +39,14 @@ export default function Dashboard() {
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
   // Masaustunde kenar cubugu daraltilir; tercih cihazda hatirlanir.
-  const [folded, setFolded] = useStored("side.folded", false);
+  const [storedFolded, setStoredFolded] = useStored("side.folded", false);
+  // Sohbetlerim genis calisma alani ister: orada kenar cubugu hep daralarak acilir
+  // (kalici tercih degismez), dugmeyle gecici acilir; cikinca tercih aynen geri gelir.
+  const inChats = route.name === "chats";
+  const [peek, setPeek] = useState(false);
+  useEffect(() => setPeek(false), [inChats]);
+  const folded = inChats ? !peek : storedFolded;
+  const setFolded = (v: boolean) => (inChats ? setPeek(!v) : setStoredFolded(v));
 
   // Gezinince cekmece kapanir.
   useEffect(() => setDrawer(false), [route.name, "id" in route ? route.id : ""]);
@@ -104,6 +112,8 @@ function Page({ route }: { route: Route }) {
       return <People />;
     case "notifications":
       return <Notifications />;
+    case "chats":
+      return <Chats active={route.id} />;
     case "admin":
       return <Admin />;
     case "settings":

@@ -2,6 +2,7 @@
 // Profil = kisinin kendi formu; Kenar cubugu = cihaza ozel gorunum (modules.ts).
 
 import { useEffect } from "react";
+import { useWall, WALLS } from "../../features/chat/wall";
 import { NotifyForm } from "../../features/profile/NotifySettings";
 import { ProfileForm } from "../../features/profile/ProfileDialog";
 import { setTheme, useTheme, type Theme } from "../../lib/theme";
@@ -78,6 +79,7 @@ const LAYOUT_KEYS = /^ekiptakip\.ui\.(table\.|sort\.|side\.(width|open)|events\.
 
 function AppearanceSection() {
   const theme = useTheme();
+  const wall = useWall();
   const reset = () => {
     for (const k of Object.keys(localStorage)) if (LAYOUT_KEYS.test(k)) localStorage.removeItem(k);
     window.location.reload();
@@ -87,6 +89,19 @@ function AppearanceSection() {
       <div className={ui.field}>
         <span>Tema</span>
         <div style={{ display: "flex" }}><Segmented<Theme> label="Tema" options={THEME_OPTS} value={theme} onChange={setTheme} /></div>
+      </div>
+      <div className={ui.field}>
+        <span>Sohbet arka planı</span>
+        <span className={ui.fieldHint}>Bütün sohbetlerde ve Sohbetlerim'de görünür; bu cihazda saklanır.</span>
+        <div className={s.wallRow}>
+          {WALLS.map((w) => (
+            <button key={w.key} type="button" className={s.wallBtn} aria-pressed={wall.key === w.key}
+              onClick={() => wall.setKey(w.key)}>
+              <span className={s.wallSwatch} style={{ backgroundColor: w.color }} data-doodle={w.key === "doodle"} aria-hidden="true" />
+              {w.label}
+            </button>
+          ))}
+        </div>
       </div>
       <div className={ui.field}>
         <span>Yerleşim</span>

@@ -18,6 +18,7 @@ export type Route =
   | { name: "pillar"; id: Uuid }
   | { name: "tree" }
   | { name: "notifications" }
+  | { name: "chats"; id: Uuid | null }
   | { name: "admin" }
   | { name: "settings"; section: SettingsSection }
   // Yonetim > Veri isleme ve LLM: profil ve gorev ayrintisi tam sayfa (KNOW-112).
@@ -70,6 +71,8 @@ export function parse(url: URL): Route {
   if (a === "pillars" && b !== undefined && seg.length === 2) return { name: "pillar", id: b };
   if (a === "outcome-tree" && seg.length === 1) return { name: "tree" };
   if (a === "notifications" && seg.length === 1) return { name: "notifications" };
+  if (a === "chats" && seg.length === 1) return { name: "chats", id: null };
+  if (a === "chats" && b !== undefined && seg.length === 2) return { name: "chats", id: b };
   if (a === "admin" && seg.length === 1) return { name: "admin" };
   if (a === "settings" && seg.length === 1) return { name: "settings", section: "profile" };
   const section = SETTINGS_SECTIONS.find((x) => x === b);
@@ -108,6 +111,8 @@ export function href(r: Route): string {
       return "/people";
     case "notifications":
       return "/notifications";
+    case "chats":
+      return r.id === null ? "/chats" : `/chats/${r.id}`;
     case "admin":
       return "/admin";
     case "settings":
