@@ -164,8 +164,8 @@ export function Tasks({ query }: { query: RecordQuery }) {
 }
 
 /** Son tarih araligi cipi: kaydin ya da acik eyleminin tarihi bu aralikta (iki uc da bos olabilir). */
-function DueChip({ from, to, onChange }: {
-  from: string | null; to: string | null; onChange: (from: string | undefined, to: string | undefined) => void;
+export function DueChip({ from, to, onChange, label = "Son tarih" }: {
+  label?: string; from: string | null; to: string | null; onChange: (from: string | undefined, to: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
   const on = from !== null || to !== null;
@@ -175,8 +175,8 @@ function DueChip({ from, to, onChange }: {
     <Popover open={open} onOpenChange={setOpen}
       trigger={
         <button type="button" className={cx(ui.trigger, ui["look-chip"], on && ui.triggerOn)}
-          aria-label={`Son tarih: ${on ? text : "hepsi"}`}>
-          <span className={ui.triggerVal}>{on ? <>Son tarih: <b>{text}</b></> : <><Icon name="plus" size={13} /> Son tarih</>}</span>
+          aria-label={`${label}: ${on ? text : "hepsi"}`}>
+          <span className={ui.triggerVal}>{on ? <>{label}: <b>{text}</b></> : <><Icon name="plus" size={13} /> {label}</>}</span>
           <Icon name="updown" size={14} />
         </button>
       }>
