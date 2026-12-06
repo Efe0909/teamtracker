@@ -89,7 +89,7 @@ function EventView({ e }: { e: EventDetail }) {
       <nav className={s.crumb} aria-label="Konum">
         <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
         <Icon name="chevron" size={13} />
-        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { tab: "pool" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
+        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
         <Icon name="chevron" size={13} />
         <b>{e.title}</b>
       </nav>

@@ -33,7 +33,7 @@ export const QUERY_KEYS = [
 ] as const satisfies readonly (keyof RecordQuery)[];
 
 /** Etkinlik listesi filtreleri — gorevlerdeki gibi URL'de (KNOW-234). */
-export const EVENT_KEYS = ["tab", "kind", "priority", "person", "search"] as const;
+export const EVENT_KEYS = ["kind", "status", "priority", "person", "date_from", "date_to", "undated", "search"] as const;
 export type EventQuery = { [K in (typeof EVENT_KEYS)[number]]?: string };
 
 function pick<K extends string>(url: URL, keys: readonly K[]): { [P in K]?: string } {
