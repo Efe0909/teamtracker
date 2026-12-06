@@ -5,15 +5,13 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEvents, useNotifications } from "../../api/hooks";
-import { NotifySettings } from "../../features/profile/NotifySettings";
 import { ProfileDialog } from "../../features/profile/ProfileDialog";
 import { useLookup } from "../../lib/lookup";
 import { mergeOrder, moveTo } from "../../lib/order";
 import { navigate, useLocation } from "../../lib/router";
 import { useStored } from "../../lib/stored";
-import { setTheme, useTheme, type Theme } from "../../lib/theme";
-import { Icon, type IconName } from "../../ui/icons";
-import { Avatar, cx, IconButton, Kbd, Link, Menu, MenuItem, MenuLabel, MenuRadio, MenuSep } from "../../ui/ui";
+import { Icon } from "../../ui/icons";
+import { Avatar, cx, IconButton, Kbd, Link, Menu, MenuItem, MenuSep } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { signOut } from "../Session";
 import { Admin } from "./Admin";
@@ -135,21 +133,13 @@ function Brand() {
   );
 }
 
-const THEME_OPTS: { value: Theme; label: string; icon: IconName }[] = [
-  { value: "light", label: "Açık", icon: "sun" },
-  { value: "dark", label: "Koyu", icon: "moon" },
-  { value: "system", label: "Sistem", icon: "system" },
-];
-
 function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => void; onFold: () => void }) {
   const L = useLookup();
-  const theme = useTheme();
   const unread = useNotifications().data?.unread ?? 0;
   const prefs = useNavPrefs();
   const mine = new Set(L.meta.me.team_ids);
   const teams = [...L.plainTeams].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || a.name.localeCompare(b.name, "tr"));
   const [profileOpen, setProfileOpen] = useState(!L.meta.me.profile_complete);
-  const [notifyOpen, setNotifyOpen] = useState(false);
   const [teamsOpen, setTeamsOpen] = useStored("nav.teams.open", true);
   const current = route.name === "team" || route.name === "pillar" ? route.id : null;
 
@@ -318,18 +308,11 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
         <MenuItem icon="sliders" onSelect={() => navigate(href({ name: "settings", section: "profile" }))}>
           Ayarlar
         </MenuItem>
-        <MenuItem icon="bell" onSelect={() => setNotifyOpen(true)}>
-          Bildirimler
-        </MenuItem>
-        <MenuSep />
-        <MenuLabel>Tema</MenuLabel>
-        <MenuRadio value={theme} onChange={setTheme} options={THEME_OPTS} />
         <MenuSep />
         <MenuItem icon="logout" onSelect={() => void signOut()}>
           Çıkış yap
         </MenuItem>
       </Menu>
-      <NotifySettings open={notifyOpen} onClose={() => setNotifyOpen(false)} />
       <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
     </nav>
   );

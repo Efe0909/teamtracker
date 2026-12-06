@@ -2,16 +2,27 @@
 // Profil = kisinin kendi formu; Kenar cubugu = cihaza ozel gorunum (modules.ts).
 
 import { useEffect } from "react";
+import { NotifyForm } from "../../features/profile/NotifySettings";
 import { ProfileForm } from "../../features/profile/ProfileDialog";
+import { setTheme, useTheme, type Theme } from "../../lib/theme";
+import { Button, Segmented } from "../../ui/ui";
 import { useLookup } from "../../lib/lookup";
 import { Icon, type IconName } from "../../ui/icons";
-import { cx, Link } from "../../ui/ui";
+import { cx, Link, ui } from "../../ui/ui";
 import s from "./dashboard.module.css";
 import { available, useNavPrefs } from "./modules";
 import { href, type SettingsSection } from "./routes";
 
 const SECTIONS: { key: SettingsSection; label: string; icon: IconName; hint: string }[] = [
   { key: "profile", label: "Profil", icon: "user", hint: "Ad, fotoğraf, telefon ve doğum günün." },
+  {
+    key: "notifications", label: "Bildirimler", icon: "bell",
+    hint: "Varsayılan seçimin. Bir sohbette farklı istersen, o sohbetin zil simgesinden ayrıca seç.",
+  },
+  {
+    key: "appearance", label: "Görünüm", icon: "sun",
+    hint: "Tema ve yerleşim tercihleri. Bu cihazda saklanır; sunucuya gitmez.",
+  },
   {
     key: "sidebar", label: "Kenar çubuğu", icon: "sliders",
     hint: "Neyin görüneceğini seç. Gizlenen modüller Panolar'daki listeden ve ⌘K'dan yine açılır. Tercihler bu cihazda saklanır.",
@@ -44,9 +55,45 @@ export function Settings({ section }: { section: SettingsSection }) {
           </div>
           <div className={s.setBody}>
             <p className={s.setHint}>{cur.hint}</p>
-            {cur.key === "profile" ? <ProfileForm /> : <SidebarSection />}
+            {cur.key === "profile" ? <ProfileForm />
+              : cur.key === "notifications" ? <NotifyForm />
+              : cur.key === "appearance" ? <AppearanceSection />
+              : <SidebarSection />}
           </div>
         </section>
+      </div>
+    </div>
+  );
+}
+
+const THEME_OPTS: { value: Theme; label: string }[] = [
+  { value: "light", label: "Açık" },
+  { value: "dark", label: "Koyu" },
+  { value: "system", label: "Sistem" },
+];
+
+// Yerlesim anahtarlari: sutun genislikleri, siralamalar, yan panel, kart/widget daraltmalari.
+// Kenar cubugu secimleri (nav.*) ve tema sifirlanmaz.
+const LAYOUT_KEYS = /^ekiptakip\.ui\.(table\.|sort\.|side\.(width|open)|events\.(width|open)|widgets\.|cards\.|record\.props|event\.members|nodes\.open)/;
+
+function AppearanceSection() {
+  const theme = useTheme();
+  const reset = () => {
+    for (const k of Object.keys(localStorage)) if (LAYOUT_KEYS.test(k)) localStorage.removeItem(k);
+    window.location.reload();
+  };
+  return (
+    <div className={ui.formStack}>
+      <div className={ui.field}>
+        <span>Tema</span>
+        <Segmented<Theme> label="Tema" options={THEME_OPTS} value={theme} onChange={setTheme} />
+      </div>
+      <div className={ui.field}>
+        <span>Yerleşim</span>
+        <span className={ui.fieldHint}>
+          Sütun genişlikleri, tablo sıralamaları, yan panel boyutu ve daraltılmış kartlar varsayılana döner.
+        </span>
+        <div><Button onClick={reset}>Yerleşimi sıfırla</Button></div>
       </div>
     </div>
   );
