@@ -1350,17 +1350,59 @@ a.row:hover {
   padding: 0;
 }
 .person {
-  padding: 14px 16px;
+  padding: 10px 16px;
+}
+/* tablo satiri: onay | kisi | rol ve kapsam | son gorulme | bildirim | duzenle */
+.personGrid {
+  display: grid;
+  grid-template-columns: 20px minmax(180px, 1.2fr) minmax(0, 2fr) 96px 120px 76px;
+  align-items: center;
+  gap: 12px;
+}
+.personCols {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--dim);
+}
+.personWho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.personName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.personName > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.personName .dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .personGrid {
+    grid-template-columns: 20px minmax(0, 1fr) 76px;
+  }
+  .personCols,
+  .personSeen,
+  .personNotify,
+  .personHead .chips {
+    display: none;
+  }
 }
 .adminList > .person + .person {
   border-top: 1px solid var(--line);
 }
-.personHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+.personHead .chips {
+  margin: 0;
 }
 .dim {
   margin: 0;
@@ -1404,22 +1446,9 @@ a.row:hover {
   background: var(--err-bg);
 }
 .personEdit summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--acc-strong);
-  list-style: none;
-}
-.personEdit summary::-webkit-details-marker {
   display: none;
 }
-.personEdit[open] > summary {
-  margin-bottom: 12px;
-}
-.personEdit[open] {
+.personEdit {
   display: flex;
   flex-direction: column;
   gap: 12px;
