@@ -2141,6 +2141,32 @@ a.evMore:hover {
 .evSideHead > :last-child:not(svg) {
   margin-left: auto;
 }
+.evMembersBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.evMembersBtn > .muted, .evMembersBtn > span:not(svg) {
+  margin-left: auto;
+  font-weight: 400;
+}
+/* ic bolumlerin kendi kenarligi/dolgusu kalkar: tek kutu */
+.evMembersBody {
+  margin-top: var(--s-3);
+}
+.evMembersBody > .evSideSec {
+  padding: var(--s-3) 0 0;
+  border-bottom: 0;
+}
 .evSideList {
   margin: 0;
   padding: 0;
