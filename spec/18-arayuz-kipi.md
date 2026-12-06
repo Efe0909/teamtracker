@@ -49,11 +49,23 @@ kullanıcının. Ayarlar › Görünüm › Arayüz: **Basit** (varsayılan) / *
 
 İki kipte birden: yeni kaydın varsayılan türü Görev; Eylemler/Kartlar boş metni kalktı.
 
-## Sırada (aynı kalıpla)
+## Sırada
 
-- **Yeni kayıt penceresi:** Takım, Pillar, "Herkese açık", kart blokları gizli; sorumlu
-  varsayılan açan kişi; biçim araç çubuğu yalnız sağ tık menüsünden.
-- **Etkinlikler:** hazır görünüm yalnız Yaklaşan + Bu hafta; Havuz, Etkinliklerim,
-  "En çok bağlanan kayıtlar", Tür/Önem/Durum filtreleri, Katılım/Önem sütunları gizli.
+Ayrım önemli: **kip kapısı** yalnız basitte gizler; **herkese düzeltme** iki kipte
+birden değişir ve `adv` arkasına konmaz (karışırsa gelişmiş kullanıcı kötü hali görür).
+
+Kip kapısı (`adv &&`), üye (Ayşe) gezintisinden:
+- **Yeni kayıt penceresi:** Takım, Pillar, "Herkese açık", kart blokları gizli.
+- **Etkinlik listesi:** Önem/Katılım sütunları ve Önem filtresi gizli (Durum + tarih +
+  arama kalır); hazır görünüm Yaklaşan, Etkinliklerim, Geçmiş.
+- **Etkinlik detayı:** konu yolu ve "Özellikler" katlaması yok; Önem/Tür gizli.
+- **Satın alım widget'ı:** Excel düğmesi ve Pano/Liste anahtarı gizli.
 - **Konu satırı (kayıt detayı):** basitte gizlensin mi — Efe'nin onayını bekliyor; bugün görünür.
-- Yönetim ekranı rol ekseninde kalır (zaten `manage_users`/`manage_llm`); kip ona dokunmaz.
+
+Herkese düzeltme (kip değil):
+- Yeni kayıt/etkinlik: biçim araç çubuğu yalnız seçim/sağ tık menüsünde; sorumlu varsayılan açan kişi;
+  "Kalite kontrolü kapalı" iç metni kalkar; karakter sayacı yalnız yazarken ya da sınır aşılınca.
+- "En çok bağlanan kayıtlar" paneli boşken çizilmez.
+- Satın alım widget'ı boşken tek "Satın alım ekle" düğmesine iner; yetkisi olmayan hiç görmez
+  (bu rol ekseni: sunucunun `access`'i, kip değil).
+- Yönetim ekranı rol ekseninde kalır (`manage_users`/`manage_llm`); kip ona dokunmaz.
