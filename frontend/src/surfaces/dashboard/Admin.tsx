@@ -3,14 +3,14 @@
 // ozel dugmeleri (admin yap, rol tanimi) gostermek icin. Duzenleme kontrolleri
 // yerel <details> icinde: satir kapaliyken liste taranabilir kalir.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { adminOps, useAdmin, useAdminWrite, useRenameUser } from "../../api/hooks";
 import type { AdminPerson, AdminRole, AdminView, Uuid, UserOp } from "../../api/types";
 import { ago, NOTIFY, SCOPE } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { Icon } from "../../ui/icons";
-import { Button, Empty, Loading, Picker as UiPicker, Req, Segmented, Tag, ui, useToast, type Option } from "../../ui/ui";
+import { Button, cx, Empty, Loading, Picker as UiPicker, Req, Segmented, Tag, ui, useToast, type Option } from "../../ui/ui";
 import { NodeTreePicker } from "../../features/nodes/NodePicker";
 import { AdminAvatar, EditableAvatar } from "../../features/profile/EditableAvatar";
 import { useStored } from "../../lib/stored";
@@ -87,6 +87,9 @@ function PeopleScreen({ v }: { v: AdminView }) {
         <>
           {selected.size > 0 && <BulkBar v={v} selected={selected} onClear={() => setSelected(new Set())} />}
           <ul className={`${s.surface} ${s.adminList}`}>
+            <li className={cx(s.personGrid, s.personCols)} aria-hidden="true">
+              <span /><span>Kişi</span><span>Rol ve kapsam</span><span>Son görülme</span><span>Bildirim</span><span />
+            </li>
             {v.people.map((p) => (
               <PersonRow key={p.id} p={p} v={v} roleById={roleById} checked={selected.has(p.id)}
                 onCheck={(on) => setSelected((prev) => {
@@ -223,6 +226,20 @@ function PersonRow({ p, v, roleById, checked, onCheck }: {
   const rename = useRenameUser();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [busy, setBusy] = useState(false);
+  // Duzenleme paneli: satirin DISINDA bir yere tiklayinca kapanir (taslak durur). Acilir
+  // listeler portalda: onlarin icindeki tik "disari" sayilmaz.
+  const [open, setOpen] = useState(false);
+  const row = useRef<HTMLLIElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (row.current?.contains(t) || t.closest("[data-radix-popper-content-wrapper],[role=dialog],[role=listbox],[role=menu]")) return;
+      setOpen(false);
+    };
+    document.addEventListener("pointerdown", away);
+    return () => document.removeEventListener("pointerdown", away);
+  }, [open]);
   const canName = L.can("edit_user_names");
   const run = (op: UserOp) =>
     m.mutate(adminOps.user(p.id, op), { onError: (e) => toast({ text: errorText(e), error: true }) });
@@ -274,24 +291,23 @@ function PersonRow({ p, v, roleById, checked, onCheck }: {
   };
 
   return (
-    <li className={s.person}>
-      <div className={s.personHead}>
+    <li className={s.person} ref={row}>
+      <div className={cx(s.personGrid, s.personHead)}>
         <input type="checkbox" checked={checked} onChange={(e) => onCheck(e.target.checked)}
           aria-label={`${p.name} seç`} />
-        {p.id === L.me.id
-          ? <EditableAvatar user={L.me} size={32} />
-          : <AdminAvatar user={L.user(p.id) ?? { ...L.me, id: p.id, name: p.name, color: p.color, avatar_id: null }} size={32}
-              busy={m.isPending} onPick={(a) => run({ op: "avatar", value: a })} />}
-        <div>
-          <b>{p.name}</b> <span className={s.dim}>{p.email}</span>
-          <div className={s.dim}>
-            {p.last_seen_at === null ? "hiç girmedi" : `son görülme ${ago(p.last_seen_at)}`}
+        <div className={s.personWho}>
+          {p.id === L.me.id
+            ? <EditableAvatar user={L.me} size={32} />
+            : <AdminAvatar user={L.user(p.id) ?? { ...L.me, id: p.id, name: p.name, color: p.color, avatar_id: null }} size={32}
+                busy={m.isPending} onPick={(a) => run({ op: "avatar", value: a })} />}
+          <div className={s.personName}>
+            <span><b>{p.name}</b>
+              {p.is_admin && <Tag tone="info">Yönetici</Tag>}
+              {!p.is_active && <Tag tone="critical">Kapalı</Tag>}
+            </span>
+            <span className={s.dim}>{p.email}</span>
           </div>
-          <div className={s.dim}>{notifySummary(p)}</div>
         </div>
-        {p.is_admin && <Tag tone="info">Yönetici</Tag>}
-        {!p.is_active && <Tag tone="critical">Kapalı</Tag>}
-      </div>
 
       <div className={s.chips}>
         {held.map((role) => (
@@ -309,9 +325,14 @@ function PersonRow({ p, v, roleById, checked, onCheck }: {
         )}
         {!p.is_admin && held.length === 0 && visibleScopes.length === 0 && <span className={s.dim}>Kapsam yok.</span>}
       </div>
+        <span className={cx(s.dim, s.personSeen)}>{p.last_seen_at === null ? "hiç girmedi" : ago(p.last_seen_at)}</span>
+        <span className={cx(s.dim, s.personNotify)} title={notifySummary(p)}>{NOTIFY[p.notify_level].short}</span>
+        <Button size="sm" variant="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Kapat" : "Düzenle"}
+        </Button>
+      </div>
 
-      <details className={s.personEdit}>
-        <summary>Düzenle</summary>
+      {open && <div className={s.personEdit}>
 
         <div className={s.adminRow}>
           <span className={s.adminKey}>Ad</span>
@@ -411,7 +432,7 @@ function PersonRow({ p, v, roleById, checked, onCheck }: {
             </Button>
           </div>
         </div>
-      </details>
+      </div>}
     </li>
   );
 }

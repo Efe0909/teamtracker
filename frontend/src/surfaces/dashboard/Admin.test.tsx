@@ -3,7 +3,7 @@
 // dogruluyor (Kapat'a basip 403 yemek kotu arayuz).
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { AdminView, Meta } from "../../api/types";
 import { LookupProvider } from "../../lib/lookup";
@@ -40,6 +40,8 @@ it("manage_users admin dugmelerini ve rol tanimini gormez", async () => {
     </QueryClientProvider>,
   );
   expect(await screen.findByText("Yönetici bütün kapsamlara sahip.")).toBeTruthy();
+  // Düzenleme paneli satırdaki düğmeyle açılır.
+  for (const b of screen.getAllByRole("button", { name: "Düzenle" })) fireEvent.click(b);
   expect(screen.queryByText("Yönetici yap")).toBeNull();
   expect(screen.getAllByRole("button", { name: "Hesabı kapat" })).toHaveLength(1); // yalniz Efe
   expect(screen.queryByText("Yeni rol")).toBeNull();
@@ -96,6 +98,7 @@ it("özet satırında rolü gösterir; değişiklik yokken Kaydet pasif", async 
   const summary = screen.getAllByText("Yapıcı")[0]?.parentElement;
   expect(summary).not.toBeNull();
   const row = screen.getByText("Tester").closest("li") as HTMLElement;
+  fireEvent.click(within(row).getByRole("button", { name: "Düzenle" }));
   const save = within(row).getByRole("button", { name: "Kaydet" }) as HTMLButtonElement;
   expect(save.disabled).toBe(true);
 });
