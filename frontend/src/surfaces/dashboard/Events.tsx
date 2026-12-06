@@ -21,7 +21,7 @@ import { SortTh } from "../../ui/SortTh";
 import {
   Button, cx, Dialog, Empty, IconButton, KindTag, Link, Loading, MultiPicker, PriorityTag, Segmented, Status, Tag, ui, Who, type Option,
 } from "../../ui/ui";
-import { SideEdge, useSidePanel } from "../../ui/SidePanel";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, kindTemplate, nodeName, placeLabel, WIDGET } from "./eventModel";
 import { href, type EventQuery } from "./routes";
@@ -105,6 +105,7 @@ export function Events({ query }: { query: EventQuery }) {
             Etkinlik Planlama<span className={s.count}>{events.length}</span>
           </h1>
         </div>
+        <SideToggle panel={rail} label="Takvim" />
       </div>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Yeni etkinlik">
         <NewEventForm onCancel={() => setCreating(false)} />

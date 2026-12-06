@@ -40,6 +40,17 @@ export function useSidePanel(key = "side", defaultWidth = DEFAULT_W) {
 }
 export type SidePanel = ReturnType<typeof useSidePanel>;
 
+/** Dar ekranda panelin acma dugmesi: sayfanin kendi baslik satirina (breadcrumb / sayfa basligi) konur. */
+export function SideToggle({ panel, label = "Yan panel" }: { panel: SidePanel; label?: string }) {
+  if (!panel.narrow) return null;
+  return (
+    <button type="button" className={s.toggleBtn} aria-expanded={panel.open} aria-label={`${label} aç`}
+      onClick={() => panel.setOpen(!panel.open)}>
+      <Icon name="panel" size={16} />
+    </button>
+  );
+}
+
 export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: SidePanel; label?: string; offset?: number }) {
   const drag = useRef<{ x: number; w: number } | null>(null);
   const start = (e: PointerEvent<HTMLDivElement>) => {
@@ -60,10 +71,11 @@ export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: Si
     return (
       <>
         {panel.open && <div className={s.backdrop} onClick={() => panel.setOpen(false)} aria-hidden="true" />}
-        <button type="button" className={s.fab} data-open={panel.open} aria-expanded={panel.open}
-          aria-label={panel.open ? `${label} kapat` : `${label} aç`} onClick={() => panel.setOpen(!panel.open)}>
-          <Icon name="panel" size={18} />
-        </button>
+        {panel.open && (
+          <button type="button" className={s.fab} aria-label={`${label} kapat`} onClick={() => panel.setOpen(false)}>
+            <Icon name="panel" size={18} />
+          </button>
+        )}
       </>
     );
   }

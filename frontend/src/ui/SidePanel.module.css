@@ -58,7 +58,7 @@
 /* dar ekran: ust cubukta (aramanin solunda) yuzen dugme; panel acikken dugme panelin soluna gecer */
 .fab {
   position: fixed;
-  right: 56px;
+  right: calc(min(92vw, 440px) + 8px);
   top: 12px;
   z-index: 76;
   width: 38px;
@@ -73,8 +73,22 @@
   box-shadow: var(--sh-lg);
   cursor: pointer;
 }
-.fab[data-open="true"] {
-  right: calc(min(92vw, 440px) + 8px);
+.toggleBtn {
+  flex: none;
+  margin-left: auto;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  color: var(--txt);
+  cursor: pointer;
+}
+.toggleBtn:hover {
+  background: var(--panel2);
 }
 .backdrop {
   position: fixed;

@@ -2182,6 +2182,55 @@ a.evMore:hover {
   max-height: 38%;
   overflow: auto;
 }
+/* Etkinlik sohbeti: altta sabit acilir kutu (sag alt kose) */
+.chatDock {
+  position: fixed;
+  right: 24px;
+  bottom: 0;
+  z-index: 60;
+  width: min(380px, calc(100vw - 16px));
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line-strong);
+  border-bottom: 0;
+  border-radius: var(--r-lg) var(--r-lg) 0 0;
+  background: var(--panel);
+  box-shadow: var(--sh-lg);
+}
+.chatDock[data-open="true"] {
+  height: min(520px, 72dvh);
+}
+.chatDockHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 44px;
+  padding-right: var(--s-3);
+}
+.chatDock[data-open="true"] .chatDockHead {
+  border-bottom: 1px solid var(--line);
+}
+.chatDockToggle {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 100%;
+  padding: 0 var(--s-4);
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 500;
+  color: inherit;
+  cursor: pointer;
+}
+.chatDockToggle svg:last-child {
+  margin-left: auto;
+}
+.chatDockBody {
+  flex: 1;
+  min-height: 0;
+}
 .evChat {
   display: flex;
   flex-direction: column;

@@ -31,7 +31,7 @@ import {
   PriorityTag, Status, Tag, TeamName, ui, useToast, Who,
 } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
-import { SideEdge, useSidePanel } from "../../ui/SidePanel";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, nodeName, placeLabel, WIDGET, WIDGET_TYPES } from "./eventModel";
 import { Otf } from "./Otf";
@@ -74,6 +74,7 @@ function EventView({ e }: { e: EventDetail }) {
   const [pending, setPending] = useState<string[]>([]);
   // "Kisiye yaz": sohbet kutusuna hazir anma (Chat `prefill`).
   const [mention, setMention] = useState<string | undefined>(undefined);
+  const [chatOpen, setChatOpen] = useStored("event.chat.open", false);
   // Sablon widget'lari etkinlik acilirken gelir; eklemek/kaldirmak scope ister.
   // Kayit widget'i serbest (etkinligi duzenleyebilen herkes).
   const canStructure = L.can("manage_event_widgets");
@@ -94,6 +95,7 @@ function EventView({ e }: { e: EventDetail }) {
         <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
         <Icon name="chevron" size={13} />
         <b>{e.title}</b>
+        <SideToggle panel={side} />
       </nav>
       <div className={s.recordBody} {...side.props}>
         <SideEdge panel={side} />
@@ -158,21 +160,27 @@ function EventView({ e }: { e: EventDetail }) {
         <aside className={cx(s.recordSide, s.evSide)} aria-label="Etkinlik özeti">
           <Timeline e={e} />
           <Members e={e}>
-            <People e={e} onTalk={setMention} />
+            <People e={e} onTalk={(m) => { setMention(m); setChatOpen(true); }} />
             <Teams e={e} onCreated={(rid) => link(rid)} />
           </Members>
-          <section className={s.evChat} aria-label="Sohbet">
-            <div className={s.sideHead}>
-              <Icon name="chat" size={16} /> Sohbet
-              <ChatBell chatId={e.chat_id} />
-            </div>
-            <div className={s.sideBody}>
-              <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
-                empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
-            </div>
-          </section>
         </aside>
       </div>
+      {/* Etkinlik sohbeti: ekranin altinda, Gmail/Instagram gibi acilir-kapanir kutu. */}
+      <section className={s.chatDock} data-open={chatOpen} aria-label="Sohbet">
+        <div className={s.chatDockHead}>
+          <button type="button" className={s.chatDockToggle} aria-expanded={chatOpen} onClick={() => setChatOpen(!chatOpen)}>
+            <Icon name="chat" size={16} /> Sohbet
+            <Icon name={chatOpen ? "down" : "up"} size={14} />
+          </button>
+          <ChatBell chatId={e.chat_id} />
+        </div>
+        {chatOpen && (
+          <div className={s.chatDockBody}>
+            <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
+              empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
+          </div>
+        )}
+      </section>
     </div>
   );
 }

@@ -21,7 +21,7 @@ import { Avatar, Button, Dialog, Empty, IconButton, Link, Loading, Picker, Segme
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { Banner } from "./Banner";
 import { ArrangeButton, useRowLimit, useWidgetOrder, Widget, type WidgetMove } from "./Widget";
-import { SideEdge, useSidePanel } from "../../ui/SidePanel";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 import { RecordTable } from "./Tasks";
@@ -386,6 +386,7 @@ export function TeamPage({ id }: { id: Uuid }) {
         <Link href={href({ name: "teams" })}>Takımlar</Link>
         <Icon name="chevron" size={13} />
         <b>{team.name}</b>
+        <SideToggle panel={side} />
       </nav>
       <div className={s.recordBody} {...side.props}>
         <SideEdge panel={side} />
