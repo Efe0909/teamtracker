@@ -25,7 +25,7 @@ export type Route =
   | { name: "llmTask"; feature: string }
   | { name: "notFound" };
 
-export const SETTINGS_SECTIONS = ["profile", "sidebar"] as const;
+export const SETTINGS_SECTIONS = ["profile", "notifications", "appearance", "sidebar"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const QUERY_KEYS = [
