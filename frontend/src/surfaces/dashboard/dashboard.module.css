@@ -2378,3 +2378,65 @@ li[data-state="todo"] > .evStep > span:first-child {
   display: flex;
   gap: var(--s-2);
 }
+
+/* Ayarlar > kenar cubugu: modul satiri = gorunur kutusu + (varsa) widget kutusu */
+.setList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.setRow:first-child {
+  border-top: 0;
+}
+.setCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+.setCheck svg {
+  color: var(--dim);
+}
+
+/* Ayarlar sayfasi: solda bolum listesi, sagda panel */
+.setLayout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.setNav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.setBody {
+  padding: 16px 20px 20px;
+  max-width: 600px;
+}
+.setHint {
+  margin: 0 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--dim);
+}
+@media (max-width: 720px) {
+  .setLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .setNav {
+    flex-direction: row;
+  }
+}

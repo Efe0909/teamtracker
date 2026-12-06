@@ -10,58 +10,11 @@ import { navigate } from "../../lib/router";
 import { Icon, type IconName } from "../../ui/icons";
 import { Button, cx, Dialog, Kbd, Link, Loading, Status, Who } from "../../ui/ui";
 import s from "./dashboard.module.css";
+import { available } from "./modules";
 import { href, type Route } from "./routes";
 import { presetQuery } from "./taskPresets";
 
-// Modul katalogu ON YUZDE: ekran metni ve rotasi burada (spec/15 kural 3).
-const READY: { slug: string; icon: IconName; name: string; desc: string; route: Route }[] = [
-  {
-    slug: "tasks",
-    icon: "tasks",
-    name: "Görev Yöneticisi",
-    desc: "Bütün kayıtlar tek tabloda: filtre, arama, özet.",
-    route: { name: "tasks", query: {} },
-  },
-  {
-    slug: "events",
-    icon: "calendar",
-    name: "Etkinlikler",
-    desc: "Toplantı, çalıştay, ziyaret: tarih, yer ve katılımcılar.",
-    route: { name: "events", query: {} },
-  },
-  {
-    slug: "teams",
-    icon: "teams",
-    name: "Takımlar",
-    desc: "Üyeler, roller, açık kayıtlar ve takım duvarı.",
-    route: { name: "teams" },
-  },
-  {
-    slug: "pillars",
-    icon: "pin",
-    name: "Pillar'lar",
-    desc: "Kesişen sorumluluk alanları: kendi takımı, sohbeti ve kayıtları.",
-    route: { name: "pillars" },
-  },
-  {
-    slug: "outcome-tree",
-    icon: "tree",
-    name: "Veri Yönetimi",
-    desc: "Yapı: düğüm ekle, adlandır, taşı, pasifleştir.",
-    route: { name: "tree" },
-  },
-];
-
 const SOON = ["Pivot & Analiz", "WDS Panosu", "Takvim", "Görev Tanımları", "Ekip Arşivi", "Dosyalar"];
-
-/** Yalniz acabilene gorunur (kenar cubugu ile ayni kural); uc yine kendisi kontrol eder. */
-const ADMIN_MOD = {
-  slug: "admin",
-  icon: "lock" as const,
-  name: "Yönetim Paneli",
-  desc: "Kullanıcılar, kapsamlar, roller, dal izinleri.",
-  route: { name: "admin" } as const,
-};
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -78,7 +31,8 @@ export function Home() {
     document.title = "Panolar — EkipTakip";
   }, []);
   const c = home.data?.counts;
-  const mods = L.meta.me.is_admin || L.can("manage_users") ? [...READY, ADMIN_MOD] : READY;
+  // Kenar cubugunda gizli olanlar dahil hepsi: modullere buradan da ulasilir.
+  const mods = available(L).filter((m) => m.route.name !== "home");
   const today = new Date().toLocaleDateString("tr", { weekday: "long", day: "numeric", month: "long" });
 
   const stat = (n: number, label: string, icon: IconName, q: Route, alert = false) => (
@@ -181,13 +135,13 @@ export function Home() {
             </div>
             <ul className={s.rows}>
               {mods.map((m) => (
-                <li key={m.slug}>
+                <li key={m.route.name}>
                   <Link href={href(m.route)} className={s.row}>
                     <span className={s.rowIcon}>
                       <Icon name={m.icon} size={15} />
                     </span>
                     <span className={s.rowMain}>
-                      <b>{m.name}</b>
+                      <b>{m.title}</b>
                       <span>{m.desc}</span>
                     </span>
                     <Icon name="chevron" size={15} />
