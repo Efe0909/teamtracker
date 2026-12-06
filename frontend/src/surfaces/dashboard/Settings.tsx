@@ -86,7 +86,7 @@ function AppearanceSection() {
     <div className={ui.formStack}>
       <div className={ui.field}>
         <span>Tema</span>
-        <Segmented<Theme> label="Tema" options={THEME_OPTS} value={theme} onChange={setTheme} />
+        <div style={{ display: "flex" }}><Segmented<Theme> label="Tema" options={THEME_OPTS} value={theme} onChange={setTheme} /></div>
       </div>
       <div className={ui.field}>
         <span>Yerleşim</span>
