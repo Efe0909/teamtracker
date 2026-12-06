@@ -15,13 +15,13 @@ import { parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
 import { useSort } from "../../lib/sort";
-import { useStored } from "../../lib/stored";
 import { DateField } from "../../ui/DateField";
 import { Icon } from "../../ui/icons";
 import { SortTh } from "../../ui/SortTh";
 import {
   Button, cx, Dialog, Empty, IconButton, KindTag, Link, Loading, MultiPicker, PriorityTag, Segmented, Status, Tag, ui, Who, type Option,
 } from "../../ui/ui";
+import { SideEdge, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, kindTemplate, nodeName, placeLabel, WIDGET } from "./eventModel";
 import { href, type EventQuery } from "./routes";
@@ -41,7 +41,7 @@ export function Events({ query }: { query: EventQuery }) {
   // Adres bos acilirsa varsayilan gorunum ("Yaklasan") cipleriyle DOLDURULUR (gorevlerdeki gibi).
   const unfiltered = isEventUnfiltered(query);
   const [search, setSearch] = useState(query.search ?? "");
-  const [rail, setRail] = useStored("events.rail", true);
+  const rail = useSidePanel("events", 280);
   const kinds = useNodesOf("event_types").filter((n) => n.node_type === "option");
   // `kind` tur dugumu id'lerinin listesi; pasif tur gecerli (eski etkinligin kirintisi onu suzer).
   const kindNodes = L.meta.nodes.filter((n) => list(query.kind).includes(n.id) && n.root_key === "event_types" && n.node_type === "option");
@@ -105,13 +105,13 @@ export function Events({ query }: { query: EventQuery }) {
             Etkinlik Planlama<span className={s.count}>{events.length}</span>
           </h1>
         </div>
-        {!rail && <IconButton icon="calendar" label="Takvimi aç" onClick={() => setRail(true)} />}
       </div>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Yeni etkinlik">
         <NewEventForm onCancel={() => setCreating(false)} />
       </Dialog>
 
-      <div className={s.evLayout} data-rail={rail}>
+      <div className={s.evLayout} {...rail.props}>
+        <SideEdge panel={rail} label="Takvim" offset={12} />
         <div className={s.evMain}>
           <div className={s.toolbar}>
             {/* Hazir gorunum: cipleri doldurur; cipler elle degisince hicbiri secili kalmaz. */}
@@ -156,7 +156,7 @@ export function Events({ query }: { query: EventQuery }) {
           <TopLinked events={events} records={records} />
         </div>
 
-        {rail && <CalendarRail events={events} onClose={() => setRail(false)} />}
+        {rail.open && <CalendarRail events={events} />}
       </div>
     </div>
   );
@@ -360,7 +360,7 @@ export function EventMonth({ events, lead }: { events: EventSummary[]; lead?: Re
   );
 }
 
-function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
+function CalendarRail({ events }: { events: EventSummary[] }) {
   const L = useLookup();
   const todayIso = toIsoDay(new Date());
 
@@ -376,7 +376,7 @@ function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: ()
 
   return (
     <aside className={s.evRail} aria-label="Takvim">
-      <EventMonth events={events} lead={<IconButton icon="chevron" label="Takvimi kapat" onClick={onClose} />} />
+      <EventMonth events={events} />
 
       <div className={s.evAgenda}>
         {groups.size === 0 && <p className={s.dim}>Yaklaşan etkinlik yok.</p>}

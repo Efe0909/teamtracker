@@ -18,6 +18,7 @@ import { Avatar, Button, Dialog, Empty, Link, Loading, Tag, useToast } from "../
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { Banner } from "./Banner";
 import { KpiSkeleton } from "./KpiSkeleton";
+import { SideEdge, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 import { MembersWidget, RecordsWidget, TeamForm, TeamMark, useCanManageTeams } from "./Teams";
@@ -107,6 +108,7 @@ export function PillarPage({ id }: { id: Uuid }) {
 const PILLAR_WIDGETS = ["members", "records", "kpi"] as const;
 
 function PillarScreen({ p }: { p: MetaPillar }) {
+  const side = useSidePanel();
   const L = useLookup();
   const can = useCanManageTeams();
   const toast = useToast();
@@ -137,7 +139,8 @@ function PillarScreen({ p }: { p: MetaPillar }) {
         <Icon name="chevron" size={13} />
         <b>{p.name}</b>
       </nav>
-      <div className={s.recordBody}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
         <div className={s.recordMain}>
           <Banner team={team} can={can} />
           <div className={s.pageHead} style={{ marginBottom: 0, alignItems: "center" }}>
