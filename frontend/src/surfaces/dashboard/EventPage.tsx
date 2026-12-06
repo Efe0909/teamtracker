@@ -154,8 +154,10 @@ function EventView({ e }: { e: EventDetail }) {
         </div>
         <aside className={cx(s.recordSide, s.evSide)} aria-label="Etkinlik özeti">
           <Timeline e={e} />
-          <People e={e} onTalk={setMention} />
-          <Teams e={e} onCreated={(rid) => link(rid)} />
+          <Members e={e}>
+            <People e={e} onTalk={setMention} />
+            <Teams e={e} onCreated={(rid) => link(rid)} />
+          </Members>
           <section className={s.evChat} aria-label="Sohbet">
             <div className={s.sideHead}>
               <Icon name="chat" size={16} /> Sohbet
@@ -619,6 +621,21 @@ function AddPerson({ e, className, children }: { e: EventDetail; className: stri
       empty="Eklenecek kişi yok" onChange={(u) => run(eventOps.participant(e.id, u, true, null))}>
       {children}
     </Picker>
+  );
+}
+
+/** Kisiler + takimlar tek tusla acilir/kapanir (varsayilan kapali): sohbet yukari cikar. */
+function Members({ e, children }: { e: EventDetail; children: ReactNode }) {
+  const [open, setOpen] = useStored("event.members", false);
+  return (
+    <section className={s.evSideSec}>
+      <button type="button" className={s.evMembersBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="user" size={15} /> Kişiler ve takımlar
+        <span className={r.muted}>{e.participants.length} kişi · {e.team_ids.length} takım</span>
+        <Icon name={open ? "up" : "down"} size={14} />
+      </button>
+      {open && <div className={s.evMembersBody}>{children}</div>}
+    </section>
   );
 }
 
