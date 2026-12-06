@@ -247,12 +247,19 @@
   .shell[data-folded="true"] .side {
     display: none;
   }
-  .shell[data-folded="true"] .foldOpen {
+  .foldOpen {
     display: block;
     position: fixed;
-    top: 10px;
+    top: 8px;
     left: 10px;
-    z-index: 40;
+    z-index: 70;
+  }
+  /* sabit dugmenin altinda yer: acikken marka saga, kapaliyken icerik saga kayar */
+  .sideTop {
+    padding-left: 44px;
+  }
+  .shell[data-folded="true"] .column {
+    padding-left: 44px;
   }
 }
 @media (max-width: 900px) {
