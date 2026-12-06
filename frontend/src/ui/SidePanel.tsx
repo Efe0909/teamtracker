@@ -40,12 +40,11 @@ export function useSidePanel(key = "side", defaultWidth = DEFAULT_W) {
 }
 export type SidePanel = ReturnType<typeof useSidePanel>;
 
-/** Dar ekranda panelin acma dugmesi: sayfanin kendi baslik satirina (breadcrumb / sayfa basligi) konur. */
+/** Panel dugmesi: HER genislikte, sayfanin ust satirinin (breadcrumb / sayfa basligi) sag ucunda — sabit yer, gizlenmez. */
 export function SideToggle({ panel, label = "Yan panel" }: { panel: SidePanel; label?: string }) {
-  if (!panel.narrow) return null;
   return (
-    <button type="button" className={s.toggleBtn} aria-expanded={panel.open} aria-label={`${label} aç`}
-      onClick={() => panel.setOpen(!panel.open)}>
+    <button type="button" className={s.toggleBtn} aria-pressed={panel.open} title={`${label} ${panel.open ? "kapat" : "aç"}`}
+      aria-label={`${label} ${panel.open ? "kapat" : "aç"}`} onClick={() => panel.setOpen(!panel.open)}>
       <Icon name="panel" size={16} />
     </button>
   );
@@ -86,10 +85,6 @@ export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: Si
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
           onDoubleClick={() => panel.setWidth(panel.defaultWidth)} />
       )}
-      <button type="button" className={s.toggle} aria-expanded={panel.open}
-        aria-label={panel.open ? `${label} kapat` : `${label} aç`} onClick={() => panel.setOpen(!panel.open)}>
-        <Icon name="panel" size={14} />
-      </button>
     </div>
   );
 }
