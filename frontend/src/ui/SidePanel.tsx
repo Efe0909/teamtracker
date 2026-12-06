@@ -18,7 +18,7 @@ export function useSidePanel(key = "side", defaultWidth = DEFAULT_W) {
   const width = clamp(w);
   return {
     width, defaultWidth, setWidth: (v: number) => setW(clamp(v)), open, setOpen,
-    props: { "data-side": open ? "open" : "closed", style: { "--side-w": `${width}px` } as CSSProperties },
+    props: { "data-side": open ? "open" : "closed", style: { "--side-w": `min(${width}px, 42%)` } as CSSProperties },
   };
 }
 export type SidePanel = ReturnType<typeof useSidePanel>;
@@ -40,7 +40,7 @@ export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: Si
     delete e.currentTarget.dataset["drag"];
   };
   return (
-    <div className={s.edge} data-open={panel.open} style={{ right: (panel.open ? panel.width : 0) + offset }}>
+    <div className={s.edge} data-open={panel.open} style={{ right: `calc(${panel.open ? "var(--side-w)" : "0px"} + ${offset}px)` }}>
       {panel.open && (
         <div className={s.grip} role="separator" aria-orientation="vertical" aria-label={`${label} genişliği`}
           onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}

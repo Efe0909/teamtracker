@@ -58,7 +58,7 @@
 .toggle:hover {
   color: var(--txt);
 }
-@media (max-width: 1000px) {
+@media (max-width: 760px) {
   .edge {
     display: none;
   }
