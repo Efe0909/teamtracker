@@ -1,0 +1,65 @@
+/* Sag yan panelin sol kenari: surukleyerek boyut, hover'da gorunen ac/kapa dugmesi.
+   Kapsayici (position: relative) `--side-w` degiskenini tasir. */
+.edge {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  z-index: 5;
+}
+.grip {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -3px;
+  width: 7px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 3px;
+  width: 2px;
+  background: transparent;
+  transition: background 0.15s;
+}
+.grip:hover::after,
+.grip[data-drag="true"]::after {
+  background: var(--acc);
+}
+.toggle {
+  position: absolute;
+  top: 12px;
+  left: -13px;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--line);
+  border-radius: 50%;
+  background: var(--panel);
+  color: var(--dim);
+  cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.edge:hover .toggle,
+.toggle:focus-visible,
+.edge[data-open="false"] .toggle {
+  opacity: 1;
+}
+.edge[data-open="false"] .toggle {
+  transform: scaleX(-1);
+}
+.toggle:hover {
+  color: var(--txt);
+}
+@media (max-width: 1000px) {
+  .edge {
+    display: none;
+  }
+}

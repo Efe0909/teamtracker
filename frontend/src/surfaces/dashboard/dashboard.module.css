@@ -906,7 +906,14 @@ a.row:hover {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 400px);
+  position: relative;
+}
+.recordBody[data-side="closed"] {
+  grid-template-columns: minmax(0, 1fr);
+}
+.recordBody[data-side="closed"] > .recordSide {
+  display: none;
 }
 .recordMain {
   padding: 28px 32px 48px;
@@ -1722,11 +1729,12 @@ a.row:hover {
 /* --- Etkinlik Planlama (Events.tsx): tablo + sag ray (takvim, ajanda) --- */
 .evLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 280px);
   gap: var(--s-6);
   align-items: start;
+  position: relative;
 }
-.evLayout[data-rail="false"] {
+.evLayout[data-side="closed"] {
   grid-template-columns: minmax(0, 1fr);
 }
 @media (max-width: 1100px) {

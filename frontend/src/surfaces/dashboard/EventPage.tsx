@@ -31,6 +31,7 @@ import {
   PriorityTag, Status, Tag, TeamName, ui, useToast, Who,
 } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
+import { SideEdge, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, nodeName, placeLabel, WIDGET, WIDGET_TYPES } from "./eventModel";
 import { Otf } from "./Otf";
@@ -65,6 +66,7 @@ export function EventPage({ id }: { id: string }) {
 }
 
 function EventView({ e }: { e: EventDetail }) {
+  const side = useSidePanel();
   const L = useLookup();
   const { run } = useRun();
   // Kayit secilmemis kayit widget'i sunucuya GITMEZ (record_id sart); kayit
@@ -93,7 +95,8 @@ function EventView({ e }: { e: EventDetail }) {
         <Icon name="chevron" size={13} />
         <b>{e.title}</b>
       </nav>
-      <div className={s.recordBody}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
         <div className={s.recordMain}>
           <div className={s.recordInner}>
             <Requests e={e} />

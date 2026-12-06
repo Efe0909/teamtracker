@@ -1,0 +1,55 @@
+// Sag yan panel standardi: genislik surukle (cihazda saklanir, tum sayfalarda ayni),
+// kenardaki dugme ac/kapa. Kullanim: kapsayiciya `{...panel.props}` + `position: relative`,
+// icine `<SideEdge panel={panel} />`; kapali iken kapsayici `data-side="closed"`.
+
+import { useRef, type CSSProperties, type PointerEvent } from "react";
+import { useStored } from "../lib/stored";
+import { Icon } from "./icons";
+import s from "./SidePanel.module.css";
+
+const DEFAULT_W = 400;
+const MIN_W = 300;
+const MAX_W = 640;
+const clamp = (w: number) => Math.min(MAX_W, Math.max(MIN_W, Math.round(w)));
+
+export function useSidePanel(key = "side", defaultWidth = DEFAULT_W) {
+  const [w, setW] = useStored(`${key}.width`, defaultWidth);
+  const [open, setOpen] = useStored(`${key}.open`, true);
+  const width = clamp(w);
+  return {
+    width, defaultWidth, setWidth: (v: number) => setW(clamp(v)), open, setOpen,
+    props: { "data-side": open ? "open" : "closed", style: { "--side-w": `${width}px` } as CSSProperties },
+  };
+}
+export type SidePanel = ReturnType<typeof useSidePanel>;
+
+export function SideEdge({ panel, label = "Yan panel", offset = 0 }: { panel: SidePanel; label?: string; offset?: number }) {
+  const drag = useRef<{ x: number; w: number } | null>(null);
+  const start = (e: PointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    e.currentTarget.setPointerCapture(e.pointerId);
+    e.currentTarget.dataset["drag"] = "true";
+    drag.current = { x: e.clientX, w: panel.width };
+  };
+  const move = (e: PointerEvent<HTMLDivElement>) => {
+    const d = drag.current;
+    if (d !== null) panel.setWidth(d.w + d.x - e.clientX);
+  };
+  const end = (e: PointerEvent<HTMLDivElement>) => {
+    drag.current = null;
+    delete e.currentTarget.dataset["drag"];
+  };
+  return (
+    <div className={s.edge} data-open={panel.open} style={{ right: (panel.open ? panel.width : 0) + offset }}>
+      {panel.open && (
+        <div className={s.grip} role="separator" aria-orientation="vertical" aria-label={`${label} genişliği`}
+          onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end}
+          onDoubleClick={() => panel.setWidth(panel.defaultWidth)} />
+      )}
+      <button type="button" className={s.toggle} aria-expanded={panel.open}
+        aria-label={panel.open ? `${label} kapat` : `${label} aç`} onClick={() => panel.setOpen(!panel.open)}>
+        <Icon name="chevron" size={14} />
+      </button>
+    </div>
+  );
+}

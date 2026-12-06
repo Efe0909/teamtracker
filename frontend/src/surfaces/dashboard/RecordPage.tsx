@@ -18,10 +18,12 @@ import { navigate, useLocation } from "../../lib/router";
 import { Icon } from "../../ui/icons";
 import { Link, Loading } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
+import { SideEdge, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 
 export function RecordPage({ id }: { id: Uuid }) {
+  const side = useSidePanel();
   const L = useLookup();
   const q = useRecord(id);
   // `?mention=<ad>`: etkinlik kisilerinden "yaz" (DM yok — ikizin sohbetine anmayla
@@ -63,7 +65,8 @@ export function RecordPage({ id }: { id: Uuid }) {
         <Icon name="chevron" size={13} />
         <b>{d.record.title}</b>
       </nav>
-      <div className={s.recordBody}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
         <div className={s.recordMain}>
           <div className={s.recordInner}>
             <JoinBanner d={d} />

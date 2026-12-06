@@ -21,6 +21,7 @@ import { Avatar, Button, Dialog, Empty, IconButton, Link, Loading, Picker, Segme
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { Banner } from "./Banner";
 import { ArrangeButton, useRowLimit, useWidgetOrder, Widget, type WidgetMove } from "./Widget";
+import { SideEdge, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 import { RecordTable } from "./Tasks";
@@ -346,6 +347,7 @@ export function RecordsWidget({ query, showTeam, move }: {
 const TEAM_WIDGETS = ["members", "nodes", "records"] as const;
 
 export function TeamPage({ id }: { id: Uuid }) {
+  const side = useSidePanel();
   const L = useLookup();
   const q = useTeam(id);
   const can = useCanManageTeams();
@@ -385,7 +387,8 @@ export function TeamPage({ id }: { id: Uuid }) {
         <Icon name="chevron" size={13} />
         <b>{team.name}</b>
       </nav>
-      <div className={s.recordBody}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
         <div className={s.recordMain}>
           <Banner team={team} can={can} />
           <div className={s.pageHead} style={{ marginBottom: 0, alignItems: "center" }}>
