@@ -2156,11 +2156,17 @@ a.evMore:hover {
 .evSide {
   overflow: auto;
 }
+/* Zaman cizelgesi uzayinca kendi icinde kayar; sohbet kalan yuksekligi alir, asagi itilmez. */
+.evTimeSec {
+  flex: 0 1 auto;
+  max-height: 38%;
+  overflow: auto;
+}
 .evChat {
   display: flex;
   flex-direction: column;
-  height: 34rem;
-  flex-shrink: 0;
+  flex: 1 0 22rem;
+  min-height: 22rem;
   border-bottom: 1px solid var(--line);
 }
 .evSideSec {

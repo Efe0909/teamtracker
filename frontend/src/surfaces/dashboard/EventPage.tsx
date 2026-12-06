@@ -486,9 +486,11 @@ function LinkedRecord({ id, onRemove }: { id: Uuid; onRemove: (() => void) | und
 
 // --- sag sutun ---------------------------------------------------------------------
 
-function SideSec({ icon, title, action, children }: { icon: IconName; title: string; action?: ReactNode; children: ReactNode }) {
+function SideSec({ icon, title, action, children, className }: {
+  icon: IconName; title: string; action?: ReactNode; children: ReactNode; className?: string;
+}) {
   return (
-    <section className={s.evSideSec}>
+    <section className={cx(s.evSideSec, className)}>
       <h2 className={s.evSideHead}>
         <Icon name={icon} size={15} /> {title}
         {action}
@@ -512,7 +514,7 @@ function Timeline({ e }: { e: EventDetail }) {
   const ask = (cid: Uuid, action: CheckpointAction) =>
     run(eventOps.requestCheckpoint(cid, action), () => toast({ text: "Onay istendi", error: false }));
   return (
-    <SideSec icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
+    <SideSec className={s.evTimeSec} icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
       {e.checkpoints.length === 0 ? <span className={r.muted}>Checkpoint yok.</span> : (
         <ol className={s.evTimeline}>
           {e.checkpoints.map((c, i) => (
