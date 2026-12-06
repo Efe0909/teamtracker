@@ -3,6 +3,22 @@
   flex-direction: column;
   min-height: 0;
   height: 100%;
+  position: relative;
+  background: var(--wall, var(--panel));
+}
+/* WhatsApp tarzi doodle: cizgi deseni maske, rengi token (tema ile degisir). */
+.wrap[data-wall="doodle"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background: var(--line-strong);
+  opacity: 0.55;
+  -webkit-mask: url("./doodle.svg") center / 220px 220px repeat;
+  mask: url("./doodle.svg") center / 220px 220px repeat;
+}
+.wrap > * {
+  position: relative;
 }
 .feed {
   flex: 1;
@@ -11,7 +27,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  background: var(--panel);
 }
 .day {
   display: flex;

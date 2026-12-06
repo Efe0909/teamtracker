@@ -2540,3 +2540,38 @@ li[data-state="todo"] > .evStep > span:first-child {
     flex-direction: row;
   }
 }
+/* Ayarlar > Gorunum: sohbet arka plani secimi */
+.wallRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.wallBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  font: inherit;
+  color: var(--txt);
+  cursor: pointer;
+}
+.wallBtn:hover {
+  background: var(--panel2);
+}
+.wallBtn[aria-pressed="true"] {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.wallSwatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.wallSwatch[data-doodle="true"] {
+  background-image: radial-gradient(var(--line-strong) 1.5px, transparent 1.6px);
+  background-size: 7px 7px;
+}
