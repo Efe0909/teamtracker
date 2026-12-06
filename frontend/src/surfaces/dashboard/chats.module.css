@@ -23,9 +23,6 @@
   margin: 0;
   font-size: var(--fs-lg);
 }
-.search {
-  width: 100%;
-}
 .rows {
   flex: 1;
   min-height: 0;

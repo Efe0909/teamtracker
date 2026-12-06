@@ -11,7 +11,7 @@ import { ago } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
 import { Icon, type IconName } from "../../ui/icons";
-import { Empty, IconButton, Loading, Segmented } from "../../ui/ui";
+import { Empty, IconButton, Loading, Segmented, ui } from "../../ui/ui";
 import s from "./chats.module.css";
 import { href, type Route } from "./routes";
 
@@ -64,7 +64,7 @@ export function Chats({ active }: { active: Uuid | null }) {
             { value: "team", label: "Takım", count: count("team") },
             { value: "record", label: "Görev", count: count("record") },
           ]} />
-          <input className={s.search} type="search" placeholder="Sohbet ara…" aria-label="Sohbet ara"
+          <input className={ui.input} type="search" placeholder="Sohbet ara…" aria-label="Sohbet ara"
             value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {shown.length === 0 ? (
