@@ -11,6 +11,7 @@ import { Icon, type IconName } from "../../ui/icons";
 import { Button, cx, Dialog, Kbd, Link, Loading, Status, Who } from "../../ui/ui";
 import s from "./dashboard.module.css";
 import { href, type Route } from "./routes";
+import { presetQuery } from "./taskPresets";
 
 // Modul katalogu ON YUZDE: ekran metni ve rotasi burada (spec/15 kural 3).
 const READY: { slug: string; icon: IconName; name: string; desc: string; route: Route }[] = [
@@ -111,9 +112,9 @@ export function Home() {
         <Loading />
       ) : (
         <div className={`${s.surface} ${s.stats}`}>
-          {stat(c.my_open_actions, "Açık eylemim", "bolt", { name: "tasks", query: { quick: "my_actions" } })}
-          {stat(c.overdue_records, "Geciken kayıt", "alert", { name: "tasks", query: { quick: "overdue" } }, true)}
-          {stat(c.unassigned, "Atanmamış", "user", { name: "tasks", query: { quick: "unassigned" } })}
+          {stat(c.my_open_actions, "Açık eylemim", "bolt", { name: "tasks", query: presetQuery("mine") })}
+          {stat(c.overdue_records, "Geciken kayıt", "alert", { name: "tasks", query: presetQuery("overdue") }, true)}
+          {stat(c.unassigned, "Atanmamış", "user", { name: "tasks", query: presetQuery("unassigned") })}
           {stat(c.open_records, "Açık kayıt", "stOpen", { name: "tasks", query: {} })}
         </div>
       )}

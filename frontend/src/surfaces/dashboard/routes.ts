@@ -25,7 +25,7 @@ export type Route =
   | { name: "notFound" };
 
 export const QUERY_KEYS = [
-  "kind", "status", "priority", "team", "person", "node", "pillar", "search", "quick",
+  "kind", "status", "priority", "team", "person", "node", "pillar", "due_from", "due_to", "search", "quick", "sort",
 ] as const satisfies readonly (keyof RecordQuery)[];
 
 /** Etkinlik listesi filtreleri — gorevlerdeki gibi URL'de (KNOW-234). */
