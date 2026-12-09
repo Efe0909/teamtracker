@@ -18,6 +18,7 @@ import { navigate } from "../../lib/router";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import { InlineDescription } from "../../features/record/InlineDescription";
 import { CharCount, QualityNote } from "../../features/record/QualityNote";
+import { useAdvanced } from "../../lib/uiMode";
 import r from "../../features/record/record.module.css";
 import { ago, formatDay, isDone, parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
@@ -67,6 +68,7 @@ export function EventPage({ id }: { id: string }) {
 function EventView({ e }: { e: EventDetail }) {
   const side = useSidePanel();
   const L = useLookup();
+  const adv = useAdvanced();
   const { run } = useRun();
   // Kayit secilmemis kayit widget'i sunucuya GITMEZ (record_id sart); kayit
   // secilince/olusunca eklenir, gecici yuva duser.
@@ -89,11 +91,14 @@ function EventView({ e }: { e: EventDetail }) {
   return (
     <div className={s.recordPage}>
       <nav className={s.crumb} aria-label="Konum">
-        <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
-        <Icon name="chevron" size={13} />
-        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
-        <Icon name="chevron" size={13} />
-        <b>{e.title}</b>
+        {/* Basit kip (spec/18): konum yolu yok; cubukta yalniz yan panel dugmesi kalir. */}
+        {adv && <>
+          <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
+          <Icon name="chevron" size={13} />
+          <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
+          <Icon name="chevron" size={13} />
+          <b>{e.title}</b>
+        </>}
         <SideToggle panel={side} />
       </nav>
       <div className={s.recordBody} {...side.props}>
@@ -325,10 +330,13 @@ function Props({ e }: { e: EventDetail }) {
   const muted = (t: string) => <span className={r.muted}>{t}</span>;
   const place = placeLabel(L.meta.nodes, e);
   // Kayitla AYNI anahtar: birinde katlayinca obur yuzde de katli — gecis zıplamasin.
-  const [open, setOpen] = useStored("record.props.open", true);
+  const [stored, setOpen] = useStored("record.props.open", true);
+  // Basit kip (spec/18): katlama yok, ozellikler hep acik; Tur ve Onem gizli.
+  const adv = useAdvanced();
+  const open = stored || !adv;
   return (
     <div className={r.propsPanel}>
-      <button type="button" className={r.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      {adv && <button type="button" className={r.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className={cx(r.caret, open && r.caretOpen)}><Icon name="chevron" size={14} /></span>
         {open ? <span>Özellikler</span> : (
           // Kayittaki CollapsibleProps ile ayni sira: durum EN SONDA (gidip gelirken kaymasin).
@@ -339,7 +347,7 @@ function Props({ e }: { e: EventDetail }) {
             <Tag tone={EVENT_STATUS[e.status].tone}>{EVENT_STATUS[e.status].label}</Tag>
           </span>
         )}
-      </button>
+      </button>}
       {open && (
         <div className={r.props}>
           <Prop icon="stOpen" label="Durum">
@@ -353,7 +361,7 @@ function Props({ e }: { e: EventDetail }) {
               }))}
               onChange={(v) => save({ field: "status", value: v })} />
           </Prop>
-          <Prop icon="tasks" label="Tür"><span className={r.propStatic}>{nodeName(L.meta.nodes, e.kind_id)}</span></Prop>
+          {adv && <Prop icon="tasks" label="Tür"><span className={r.propStatic}>{nodeName(L.meta.nodes, e.kind_id)}</span></Prop>}
           <Prop icon="calendar" label="Ne zaman">
             <DateField aria-label="Tarih" className={r.dueTrigger} value={e.date} disabled={ro} busy={busy} clearable clearLabel="Kaldır"
               onChange={(v) => save({ field: "date", value: v })}>
@@ -377,11 +385,11 @@ function Props({ e }: { e: EventDetail }) {
               </NodeListPicker>
             )}
           </Prop>
-          <Prop icon="prHigh" label="Önem">
+          {adv && <Prop icon="prHigh" label="Önem">
             <Picker look="prop" label="Önem" disabled={ro} busy={busy} value={e.priority}
               options={PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> }))}
               onChange={(v) => save({ field: "priority", value: v })} />
-          </Prop>
+          </Prop>}
           <Prop icon="user" label="Sorumlu">
             <Picker look="prop" label="Sorumlu" disabled={ro} busy={busy} value={e.owner_id}
               options={[
