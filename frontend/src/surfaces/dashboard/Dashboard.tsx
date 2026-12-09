@@ -193,7 +193,7 @@ function Sidebar({ route, onSearch }: { route: Route; onSearch: () => void }) {
           dragKey !== null && dragKey !== key && overKey === key && s.navOver,
         )}
         aria-current={on ? "page" : undefined}
-        title="Sürükle ya da Alt+↑/↓ ile sırala"
+        title={`${n.label} · sürükle ya da Alt+↑/↓ ile sırala`}
         extra={{
           draggable: true,
           id: `nav-${key}`,
