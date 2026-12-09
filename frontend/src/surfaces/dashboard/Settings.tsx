@@ -2,6 +2,7 @@
 // Profil = kisinin kendi formu; Kenar cubugu = cihaza ozel gorunum (modules.ts).
 
 import { useEffect } from "react";
+import { useWall, WALLS } from "../../features/chat/wall";
 import { NotifyForm } from "../../features/profile/NotifySettings";
 import { ProfileForm } from "../../features/profile/ProfileDialog";
 import { setTheme, useTheme, type Theme } from "../../lib/theme";
@@ -88,6 +89,7 @@ const MODE_OPTS: { value: UiMode; label: string }[] = [
 function AppearanceSection() {
   const theme = useTheme();
   const [mode, setMode] = useUiModePref();
+  const wall = useWall();
   const reset = () => {
     for (const k of Object.keys(localStorage)) if (LAYOUT_KEYS.test(k)) localStorage.removeItem(k);
     window.location.reload();
@@ -104,6 +106,19 @@ function AppearanceSection() {
           Basit: günlük iş için gereken alanlar. Gelişmiş: takım, pillar, tür ve erişim gibi ayrıntılar, ek filtreler ve kenar çubuğu ayarları.
         </span>
         <div style={{ display: "flex" }}><Segmented<UiMode> label="Arayüz" options={MODE_OPTS} value={mode} onChange={setMode} /></div>
+      </div>
+      <div className={ui.field}>
+        <span>Sohbet arka planı</span>
+        <span className={ui.fieldHint}>Bütün sohbetlerde ve Sohbetlerim'de görünür; bu cihazda saklanır.</span>
+        <div className={s.wallRow}>
+          {WALLS.map((w) => (
+            <button key={w.key} type="button" className={s.wallBtn} aria-pressed={wall.key === w.key}
+              onClick={() => wall.setKey(w.key)}>
+              <span className={s.wallSwatch} style={{ backgroundColor: w.color }} data-doodle={w.key === "doodle"} aria-hidden="true" />
+              {w.label}
+            </button>
+          ))}
+        </div>
       </div>
       {mode === "advanced" && <div className={ui.field}>
         <span>Yerleşim</span>

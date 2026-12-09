@@ -11,8 +11,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { eventOps, useEvent, useEventWrite, useRecord, useRecords } from "../../api/hooks";
 import type { CheckpointAction, EventDetail, EventStatus, Uuid } from "../../api/types";
-import { Chat } from "../../features/chat/Chat";
-import { ChatBell } from "../../features/chat/ChatBell";
+import { ChatDock, useDockOpen } from "../../features/chat/ChatDock";
 import { NodeListPicker } from "../../features/nodes/NodePicker";
 import { DeleteButton } from "../../features/record/DeleteButton";
 import { navigate } from "../../lib/router";
@@ -74,7 +73,7 @@ function EventView({ e }: { e: EventDetail }) {
   const [pending, setPending] = useState<string[]>([]);
   // "Kisiye yaz": sohbet kutusuna hazir anma (Chat `prefill`).
   const [mention, setMention] = useState<string | undefined>(undefined);
-  const [chatOpen, setChatOpen] = useStored("event.chat.open", false);
+  const [chatOpen, setChatOpen] = useDockOpen("event");
   // Sablon widget'lari etkinlik acilirken gelir; eklemek/kaldirmak scope ister.
   // Kayit widget'i serbest (etkinligi duzenleyebilen herkes).
   const canStructure = L.can("manage_event_widgets");
@@ -166,29 +165,16 @@ function EventView({ e }: { e: EventDetail }) {
         </aside>
       </div>
       {/* Etkinlik sohbeti: sag altta kucuk hap; tiklaninca kart olarak acilir. */}
-      {chatOpen ? (
-        <section className={s.chatCard} aria-label="Sohbet">
-          <div className={s.chatCardHead}>
-            <Icon name="chat" size={16} /> <b>Sohbet</b>
-            <span className={s.grow} />
-            <ChatBell chatId={e.chat_id} />
-            <IconButton icon="down" label="Sohbeti küçült" onClick={() => setChatOpen(false)} />
-          </div>
-          <div className={s.chatCardBody}>
-            <Chat chatId={e.chat_id} canPost={e.can_edit} lockedText="Bu etkinlikte yazma yetkin yok."
-              empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention} />
-          </div>
-        </section>
-      ) : (
-        <button type="button" className={s.chatPill} onClick={() => setChatOpen(true)} aria-label="Sohbeti aç">
-          <Icon name="chat" size={16} /> Sohbet
+      <ChatDock chatId={e.chat_id} open={chatOpen} setOpen={setChatOpen} canPost={e.can_edit}
+        lockedText="Bu etkinlikte yazma yetkin yok." empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention}
+        onExpand={() => navigate(href({ name: "chats", id: e.chat_id }))}
+        pillExtra={
           <span className={r.stack}>
             {e.participants.slice(0, 3).map((p) => (
               <span key={p.user_id} className={r.stackItem}><Avatar user={L.user(p.user_id)} size={22} /></span>
             ))}
           </span>
-        </button>
-      )}
+        } />
     </div>
   );
 }

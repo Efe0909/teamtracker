@@ -50,6 +50,10 @@ export const MODULES: readonly AppModule[] = [
     widget: { key: "teams", label: "Takım listesi" },
   },
   {
+    route: { name: "chats", id: null }, icon: "chat", label: "Sohbetlerim", match: ["chats"],
+    title: "Sohbetlerim", desc: "Etkinlik, takım ve görev sohbetlerin tek yerde.", defaultOn: true,
+  },
+  {
     route: { name: "notifications" }, icon: "bell", label: "Bildirimler", match: ["notifications"],
     title: "Bildirimler", desc: "Anıldığın, atandığın ve takip ettiğin kayıtlardan haberler.", defaultOn: false,
   },

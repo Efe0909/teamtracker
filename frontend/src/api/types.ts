@@ -582,6 +582,7 @@ export interface InboxChat {
   record_id: Uuid | null;
   team_id: Uuid | null;
   event_id: Uuid | null;
+  record_kind: RecordKind | null;
   can_post: boolean;
   updated_at: IsoTime | null;
 }

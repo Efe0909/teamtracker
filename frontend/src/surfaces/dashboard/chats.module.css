@@ -1,0 +1,230 @@
+/* Sohbetlerim: solda konusma listesi, sagda acik konusma (Discord/Telegram tam sayfa gibi).
+   --wall sohbet arka plani rengi; yan ve ust panel ortadan kenara hafif koyulasir. */
+.page {
+  height: 100dvh;
+  display: grid;
+  grid-template-columns: var(--list-w, 340px) minmax(0, 1fr);
+  --edge: color-mix(in srgb, var(--wall) 90%, var(--txt));
+  --fade: radial-gradient(ellipse at 50% 35%, var(--wall), var(--edge));
+}
+.list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-right: 1px solid var(--line);
+  background: var(--fade);
+}
+.grip {
+  position: absolute;
+  top: 0;
+  right: -3px;
+  bottom: 0;
+  z-index: 2;
+  width: 6px;
+  cursor: col-resize;
+  touch-action: none;
+}
+.grip:hover,
+.grip[data-drag="true"] {
+  background: var(--acc-soft);
+}
+.listHead {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s-3);
+  padding: var(--s-4) var(--s-4) var(--s-3);
+}
+.listHead h1 {
+  margin: 0;
+  font-size: var(--fs-xl);
+}
+.searchBox {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  height: 36px;
+  padding: 0 var(--s-3);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--txt) 8%, transparent);
+  color: var(--dim);
+}
+.searchBox:focus-within {
+  box-shadow: 0 0 0 2px var(--acc);
+}
+.searchBox input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font: inherit;
+  color: var(--txt);
+}
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--txt);
+  cursor: pointer;
+}
+.chip:hover {
+  background: color-mix(in srgb, var(--txt) 6%, transparent);
+}
+.chip[aria-selected="true"] {
+  border-color: transparent;
+  background: var(--acc-fill);
+  color: var(--on-acc);
+}
+.chipCount {
+  opacity: 0.75;
+}
+.rows {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  margin: 0;
+  padding: var(--s-2);
+  list-style: none;
+}
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  width: 100%;
+  padding: var(--s-2) var(--s-3);
+  border: 0;
+  border-radius: var(--r-lg, 12px);
+  background: none;
+  font: inherit;
+  color: var(--txt);
+  text-align: left;
+  cursor: pointer;
+}
+.row:hover {
+  background: color-mix(in srgb, var(--txt) 6%, transparent);
+}
+.row[aria-current="true"] {
+  background: color-mix(in srgb, var(--txt) 11%, transparent);
+}
+.mark {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--c) 18%, var(--panel));
+  color: var(--c);
+}
+.rowText {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.rowTop {
+  display: flex;
+  align-items: baseline;
+  gap: var(--s-2);
+}
+.rowTitle {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+}
+.when,
+.kind {
+  flex: none;
+  font-size: var(--fs-xs);
+  color: var(--dim);
+}
+.preview {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--dim);
+}
+.pane {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  background: var(--panel);
+}
+.paneHead {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: var(--s-3);
+  height: 60px;
+  padding: 0 var(--s-3) 0 var(--s-4);
+  border-bottom: 1px solid var(--line);
+  background: var(--fade);
+}
+.paneMark {
+  width: 36px;
+  height: 36px;
+}
+.paneTitle {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.paneTitle b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.grow {
+  flex: 1;
+}
+.paneBody {
+  flex: 1;
+  min-height: 0;
+}
+.back {
+  display: none;
+}
+.none {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--wall);
+}
+@media (max-width: 900px) {
+  .page {
+    height: calc(100dvh - 52px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .page[data-open="true"] > .list,
+  .page[data-open="false"] > .pane {
+    display: none;
+  }
+  .grip {
+    display: none;
+  }
+  .back {
+    display: inline-flex;
+  }
+}

@@ -13,6 +13,7 @@ import { useLookup } from "../../lib/lookup";
 import { Icon } from "../../ui/icons";
 import { Avatar, Button, cx, Loading, useToast } from "../../ui/ui";
 import s from "./chat.module.css";
+import { useWall } from "./wall";
 
 function draftKey(chat: Uuid) {
   return `draft:${chat}`;
@@ -47,6 +48,7 @@ export function Chat(props: {
   prefill?: string | undefined;
 }) {
   const L = useLookup();
+  const wall = useWall();
   const feed = useFeed(props.chatId);
   const [reply, setReply] = useState<FeedItem | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
@@ -63,7 +65,7 @@ export function Chat(props: {
   let lastDay = "";
 
   return (
-    <div className={s.wrap}>
+    <div className={s.wrap} data-wall={wall.key} style={wall.style}>
       <div className={s.feed} ref={scroller} aria-live="polite">
         {feed.data.items.length === 0 && <div className={s.sys}>{props.empty}</div>}
         {feed.data.items.map((it) => {
