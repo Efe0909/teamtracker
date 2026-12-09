@@ -106,7 +106,7 @@ ok "$(jq -c '.pillars[0]|keys' <<<"$R")" '["color","description","id","is_active
 ok "$(jq -c '.teams[0]|keys' <<<"$R")" '["banner_id","chat_id","color","description","id","name","node_ids","pillar_id"]' "MetaTeam alanlari (node_id yok)"
 ok "$(jq '[.teams[]|select(.pillar_id!=null)]|length' <<<"$R")" 2 "pillar takimlari pillar_id tasir"
 ok "$(jq '[.teams[]|select(.name=="Satın Alım")|.node_ids|length][0]' <<<"$R")" 2 "team_nodes: Satin Alim iki dugumde"
-ok "$(jq -c '[.nodes[].node_type]|unique' <<<"$R")" '["category","cell","checkpoint","generic","machine","operational","option","step","widget"]' "agacta team/pillar turu yok"
+ok "$(jq -c '[.nodes[].node_type]|unique' <<<"$R")" '["category","cell","checkpoint","generic","location","machine","operational","option","step","widget"]' "agacta team/pillar turu yok"
 ok "$(jq -c '[.nodes[]|select(.parent_id==null).key]' <<<"$R")" '["units","event_management","finance"]' "kokler key ile (spec/74, spec/81)"
 ok "$(jq -c '[.nodes[]|select(.depth==1 and .root_key!="units").key]' <<<"$R")" '["event_types","event_locations","event_outcomes","budget_categories"]' "Etkinlik Yonetimi ve Maliye bolumleri key ile"
 ok "$(jq -c '.me.favorite_nodes' <<<"$R")" '[]' "favoriler bos"
@@ -241,7 +241,7 @@ DB "insert into chats(id) values ('$IC1'),('$IC2'),('$IC3'),('$IC4'),('$IC5'),('
     insert into activity(chat_id,actor_id,verb,subject_label,detail,created_at)
       values ('$IC1','$SELIN','field_changed','Inbox owner','{\"from\":\"a\",\"to\":\"b\"}','2099-01-04');" >/dev/null
 R=$(g n /api/chats/inbox)
-ok "$(jq -c '.[0]|keys' <<<"$R")" '["can_post","chat_id","kind","last_actor_id","last_message","record_id","team_id","title","updated_at"]' "sozlesme, sahte unread yok"
+ok "$(jq -c '.[0]|keys' <<<"$R")" '["can_post","chat_id","event_id","kind","last_actor_id","last_message","record_id","record_kind","team_id","title","updated_at"]' "sozlesme, sahte unread yok"
 ok "$(jq -c '[.[]|select(.title|startswith("Inbox "))|.chat_id]' <<<"$R")" "[\"$IC3\",\"$IC1\",\"$IC2\",\"$IC4\",\"$IC6\"]" "mesaj sirasi, baglar, tekillik"
 ok "$(jq -r ".[]|select(.chat_id==\"$IC1\")|.last_message" <<<"$R")" latest "esit zamanda id; faaliyet degil"
 ok "$(jq -r ".[]|select(.chat_id==\"$IC1\")|.last_actor_id" <<<"$R")" "$DENIZ" "son mesajin yazari"
@@ -878,15 +878,15 @@ ok "$(wc_ e PATCH "$ET" "/api/records/$OR" "$(OWN "\"$EFE\"")")" 200 "dal editor
 ok "$(DB "select owner_id from records where id='$OR'")" "$EFE" "son sorumlu"
 
 t event_owner_change
-# A2 etkinlikte: ayni kural + manage_events. Sorumlu ikize de yazilir.
-EV=$(w w POST "$WT" /api/events "{\"title\":\"Yetki etkinligi\",\"description\":\"Yetki degisikligi testinde kullanilan etkinlik aciklamasi.\",\"kind_id\":\"$ATOLYE\",\"unit_id\":\"$TEDARIK\"}")
-EVID=$(jq -r .id <<<"$EV"); EVREC=$(jq -r .record_id <<<"$EV")
+# A2 etkinlikte: ayni kural + manage_events. Ikiz kayit yok (goc 026): sohbet etkinligin.
+EV=$(w w POST "$WT" /api/events "{\"title\":\"Yetki etkinligi\",\"description\":\"Yetki degisikligi testinde kullanilan etkinlik aciklamasi.\",\"kind_id\":\"$ATOLYE\"}")
+EVID=$(jq -r .id <<<"$EV")
 w w PUT "$WT" "/api/events/$EVID/participants/$DENIZ" '{}' >/dev/null
 ok "$(w n PATCH "$NT" "/api/events/$EVID" "$(OWN "\"$DENIZ\"")" | jq -r .error)" owner_change_denied "katilimci onaylayici olamaz"
 DB "insert into user_scopes (user_id,scope) values ('$DENIZ','manage_events')" >/dev/null
 ok "$(wc_ n PATCH "$NT" "/api/events/$EVID" "$(OWN "\"$DENIZ\"")")" 200 "manage_events degistirir"
 DB "delete from user_scopes where user_id='$DENIZ' and scope='manage_events'" >/dev/null
-ok "$(DB "select owner_id from records where id='$EVREC'")" "$DENIZ" "ikize yazildi"
+ok "$(DB "select owner_id from events where id='$EVID'")" "$DENIZ" "etkinlige yazildi"
 ok "$(wc_ n PATCH "$NT" "/api/events/$EVID" "$(OWN "\"$SELIN\"")")" 200 "sorumlu devreder"
 
 t purchases_v2
@@ -1310,27 +1310,22 @@ ok "$(g w /api/admin/llm/status | jq -r '[.calls, .bodies, .daily_rows]|@csv')" 
 DB "delete from llm_calls; delete from llm_usage_daily; update llm_tasks set prompt_version = null; delete from llm_prompts;
     update llm_profiles set model = 'deepseek/deepseek-v4.1-flash', params = '{}' where id = '$GEN'" >/dev/null
 
-t private_event_and_attachments
-# A4: ikizi gizli etkinlik, ikizin sohbeti gibi uye olmayana 403.
-# A5: gizli kayda bagli ek de; profil fotografi yine herkese.
-w w PATCH "$WT" "/api/records/$EVREC" '{"field":"access_mode","value":"private"}' >/dev/null
-ok "$(code -b "$J/bos" "$B/api/events/$EVID")" 403 "etkinlik ayrintisi"
-ok "$(code -b "$J/bos" "$B/api/events/$EVID/otf")" 403 "OTF"
-ok "$(code -b "$J/bos" "$B/api/events/$EVID/otf.docx")" 403 "docx"
-ok "$(code -b "$J/n" "$B/api/events/$EVID")" 200 "katilimci gorur"
-ok "$(code -b "$J/n" "$B/api/events/$EVID/otf")" 200 "katilimci OTF gorur"
-EVCHAT=$(DB "select chat_id from records where id='$EVREC'")
+t private_record_attachments
+# A5: gizli kayda bagli ek uye olmayana 403; profil fotografi yine herkese.
+# (A4 "ikizi gizli etkinlik" goc 026'yla kalkti: etkinlik okumasi herkese acik.)
+ok "$(code -b "$J/bos" "$B/api/events/$EVID")" 200 "etkinlik ayrintisi herkese"
+w w PATCH "$WT" "/api/records/$OR" '{"field":"access_mode","value":"private"}' >/dev/null
+ORCHAT=$(DB "select chat_id from records where id='$OR'")
 PA=$(up w "$WT" "$J/px.png" | jq -r .id)
-w w POST "$WT" "/api/chats/$EVCHAT/messages" "{\"body\":\"\",\"attachment_ids\":[\"$PA\"]}" >/dev/null
+w w POST "$WT" "/api/chats/$ORCHAT/messages" "{\"body\":\"\",\"attachment_ids\":[\"$PA\"]}" >/dev/null
 ok "$(code -b "$J/bos" "$B/api/attachments/$PA")" 403 "gizli sohbetteki ek"
 ok "$(code -b "$J/bos" "$B/api/attachments/$PA/thumb")" 403 "kucuk resmi de"
-ok "$(code -b "$J/n" "$B/api/attachments/$PA")" 200 "uye indirir"
+ok "$(code -b "$J/n" "$B/api/attachments/$PA")" 200 "katilimci indirir"
 AV=$(up w "$WT" "$J/px.png" | jq -r .id)
 ok "$(code -b "$J/bos" "$B/api/attachments/$AV")" 200 "bagsiz (profil adayi) ek herkese"
 w w PATCH "$WT" /api/me/profile "{\"avatar_id\":\"$PA\"}" >/dev/null
 ok "$(code -b "$J/bos" "$B/api/attachments/$PA/thumb")" 200 "profil fotografi gizli sohbetten gelse de herkese"
-w w PATCH "$WT" "/api/records/$EVREC" '{"field":"access_mode","value":"public"}' >/dev/null
-ok "$(code -b "$J/bos" "$B/api/events/$EVID")" 200 "ikiz acilinca gorunur"
+w w PATCH "$WT" "/api/records/$OR" '{"field":"access_mode","value":"public"}' >/dev/null
 
 # --- Google kipi -------------------------------------------------------------
 t google_me
