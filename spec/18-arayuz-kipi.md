@@ -45,27 +45,26 @@ kullanıcının. Ayarlar › Görünüm › Arayüz: **Basit** (varsayılan) / *
 | Ayarlar | Kenar çubuğu bölümü ve "Yerleşimi sıfırla" yok |
 | Panolar | Modüller listesi ve "Yakında" yok; sayaçlar, son hareket, sabitlenenler kalır |
 | Görevler | Öncelik/Konu/Takım/Tür/Pillar filtreleri ve Öncelik/Konu/Takım sütunları yok; hazır görünüm: Hepsi, Görevlerim, Geciken |
-| Kayıt detayı | Takım, Pillar, Erişim, Tür satırları, konu yolu ve "Top / son hareket" satırı yok; üst çubukta yalnız "Görevler" geri bağlantısı |
-
-İki kipte birden: yeni kaydın varsayılan türü Görev; Eylemler/Kartlar boş metni kalktı.
-
-## Sırada
+| Kayıt detayı | Takım, Pillar, Erişim, Tür satırları, konum çubuğu ve "Top / son hareket" satırı yok |
+| Yeni kayıt | Takım, Erişim ("Herkese açık"), Pillar ve kart blokları yok |
+| Etkinlik listesi | Tür/Önem/Sorumlu filtreleri ve Önem/Katılım sütunları yok (Durum + tarih + arama); hazır görünüm: Yaklaşan, Etkinliklerim, Geçmiş |
+| Etkinlik detayı | Konum yolu ve "Özellikler" katlaması yok (hep açık); Tür ve Önem satırları yok |
+| Satın alım widget'ı | Excel ve Pano/Liste anahtarı yok |
 
 Ayrım önemli: **kip kapısı** yalnız basitte gizler; **herkese düzeltme** iki kipte
 birden değişir ve `adv` arkasına konmaz (karışırsa gelişmiş kullanıcı kötü hali görür).
 
-Kip kapısı (`adv &&`), üye (Ayşe) gezintisinden:
-- **Yeni kayıt penceresi:** Takım, Pillar, "Herkese açık", kart blokları gizli.
-- **Etkinlik listesi:** Önem/Katılım sütunları ve Önem filtresi gizli (Durum + tarih +
-  arama kalır); hazır görünüm Yaklaşan, Etkinliklerim, Geçmiş.
-- **Etkinlik detayı:** konu yolu ve "Özellikler" katlaması yok; Önem/Tür gizli.
-- **Satın alım widget'ı:** Excel düğmesi ve Pano/Liste anahtarı gizli.
-- **Konu satırı (kayıt detayı):** basitte gizlensin mi — Efe'nin onayını bekliyor; bugün görünür.
-
 Herkese düzeltme (kip değil):
-- Yeni kayıt/etkinlik: biçim araç çubuğu yalnız seçim/sağ tık menüsünde; sorumlu varsayılan açan kişi;
-  "Kalite kontrolü kapalı" iç metni kalkar; karakter sayacı yalnız yazarken ya da sınır aşılınca.
+- Yeni kaydın varsayılan türü Görev, sorumlusu açan kişi; Eylemler/Kartlar boş metni yok.
+- Biçim araç çubuğu (`MarkdownField`) sabit değil: metin seçilince seçimin üstünde, sağ
+  tıkta imleçte açılır; Escape ya da odak kaybıyla kapanır.
+- Alt sınır sayacı (`CharCount`) yalnız yazılmış ve sınırın altındayken görünür.
+- "Kalite kontrolü kapalı" iç durum metni kullanıcıya gösterilmez.
 - "En çok bağlanan kayıtlar" paneli boşken çizilmez.
-- Satın alım widget'ı boşken tek "Satın alım ekle" düğmesine iner; yetkisi olmayan hiç görmez
-  (bu rol ekseni: sunucunun `access`'i, kip değil).
+- Satın alım widget'ı boşken tek "Satın alım ekle" düğmesine iner; `manage_purchases`
+  yetkisi olmayan boş widget'ı hiç görmez (rol ekseni, kip değil).
 - Yönetim ekranı rol ekseninde kalır (`manage_users`/`manage_llm`); kip ona dokunmaz.
+
+## Açık
+
+- **Konu satırı (kayıt detayı):** basitte gizlensin mi — Efe'nin onayını bekliyor; bugün görünür.
