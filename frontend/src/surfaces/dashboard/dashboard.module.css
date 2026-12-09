@@ -244,8 +244,53 @@
   display: none;
 }
 @media (min-width: 901px) {
+  /* Daraltilmis: ikon rayi. Etiketler gorunmez ama ekran okuyucuda kalir; widget gruplari dusur. */
   .shell[data-folded="true"] .side {
+    width: 56px;
+    padding: 12px 8px;
+    align-items: center;
+  }
+  /* Ust bosluk sabit acma dugmesine (foldOpen) kalir. */
+  .shell[data-folded="true"] .sideTop {
+    min-height: 36px;
+    padding: 0;
+  }
+  .shell[data-folded="true"] .sideTop > *,
+  .shell[data-folded="true"] .navGroup ~ .navGroup,
+  .shell[data-folded="true"] .navHead,
+  .shell[data-folded="true"] .keys,
+  .shell[data-folded="true"] .me > svg {
     display: none;
+  }
+  .shell[data-folded="true"] .nav > span,
+  .shell[data-folded="true"] .searchBtn > span,
+  .shell[data-folded="true"] .meText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell[data-folded="true"] .nav,
+  .shell[data-folded="true"] .searchBtn,
+  .shell[data-folded="true"] .me {
+    position: relative;
+    justify-content: center;
+    width: 40px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .shell[data-folded="true"] .navGroup {
+    align-items: center;
+  }
+  .shell[data-folded="true"] .nav > .navBadge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: auto;
+    height: auto;
+    clip-path: none;
   }
   .foldOpen {
     display: block;
@@ -256,9 +301,6 @@
   }
   /* sabit dugmenin altinda yer: acikken marka saga, kapaliyken icerik saga kayar */
   .sideTop {
-    padding-left: 44px;
-  }
-  .shell[data-folded="true"] .column {
     padding-left: 44px;
   }
 }

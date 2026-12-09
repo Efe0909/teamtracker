@@ -13,7 +13,8 @@ import { Icon } from "../../ui/icons";
 import { Button, Dialog, Picker, PriorityTag, TeamName, ui, Who } from "../../ui/ui";
 import { NodeTreePicker, useNodesOf } from "../nodes/NodePicker";
 import { ACCESS } from "./Join";
-import { QualityNote } from "./QualityNote";
+import { CharCount, QualityNote } from "./QualityNote";
+import { useAdvanced } from "../../lib/uiMode";
 import { MarkdownField } from "../../ui/MarkdownField";
 import s from "./form.module.css";
 
@@ -25,7 +26,7 @@ export function NewRecordForm(props: {
   const L = useLookup();
   const m = useCreateRecord();
   const [err, setErr] = useState<string | null>(null);
-  const [kind, setKind] = useState<RecordKind>("issue");
+  const [kind, setKind] = useState<RecordKind>("task");
   const [title, setTitle] = useState("");
   const units = useNodesOf("units");
   const [unit, setUnit] = useState<string>(props.defaults?.unit_id ?? units[0]?.id ?? "");
@@ -39,6 +40,8 @@ export function NewRecordForm(props: {
   const [access, setAccess] = useState<AccessMode>("public");
   const [qualityReasons, setQualityReasons] = useState<string[] | null>(null);
   const bypassQuality = L.can("bypass_text_quality");
+  // Basit kip (spec/18): takim, erisim, pillar ve kart bloklari secilmez; varsayilanlar gider.
+  const adv = useAdvanced();
   const submit = (quality_override = false) => m.mutate(
     {
       kind, title, description: desc.trim() === "" ? null : desc,
@@ -65,10 +68,10 @@ export function NewRecordForm(props: {
       <div className={s.doc}>
         <input className={ui.titleInput} value={title} onChange={(e) => setTitle(e.target.value)}
           placeholder="Başlık — kısa ve aranabilir" required maxLength={200} autoFocus aria-label="Başlık" />
-        <small className={ui.fieldHint}>{Array.from(title.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={title} min={5} />
         <MarkdownField value={desc} onChange={setDesc} label="Açıklama"
           placeholder="Açıklama: ne yapılacak, neden, kim için?" rows={4} />
-        <small className={ui.fieldHint}>{desc.trim().length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+        <CharCount text={desc} min={30} />
       </div>
       {!bypassQuality && <QualityNote />}
 
@@ -94,6 +97,7 @@ export function NewRecordForm(props: {
           ]}>
           <Who user={L.user(owner)} empty="Sorumlusuz" size={16} />
         </Picker>
+        {adv && <>
         <Picker look="chip" active={team !== null} label="Takım" value={team} onChange={setTeam}
           options={[
             { value: null, label: "Takım yok" },
@@ -112,10 +116,11 @@ export function NewRecordForm(props: {
             {pillar === null ? <><Icon name="plus" size={13} /> Pillar</> : <><Icon name="pin" size={13} /> {L.pillar(pillar)?.name}</>}
           </Picker>
         )}
+        </>}
       </div>
 
       {/* Kart bloklari (R4-F12): bos acilir, kayit sayfasinda doldurulur. */}
-      <fieldset className={s.cards}>
+      {adv && <fieldset className={s.cards}>
         <legend>Kart blokları <span className={ui.fieldHint}>— isteğe bağlı, sonra da eklenir</span></legend>
         <div className={s.cardGrid}>
           {CARD_TYPES.filter((t) => t !== "poll").map((t) => (
@@ -130,7 +135,7 @@ export function NewRecordForm(props: {
             </label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
 
       <div className={`${ui.dact} ${s.foot}`}>
         {props.onCancel !== undefined && <Button onClick={props.onCancel}>Vazgeç</Button>}

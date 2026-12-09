@@ -23,7 +23,8 @@ import { NodeTreePicker } from "../../features/nodes/NodePicker";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
-import { activePreset, isUnfiltered, PRESETS, presetQuery, type PresetKey } from "./taskPresets";
+import { activePreset, isUnfiltered, PRESETS, presetQuery, SIMPLE_PRESETS, type PresetKey } from "./taskPresets";
+import { useAdvanced } from "../../lib/uiMode";
 
 type Key = keyof RecordQuery;
 
@@ -86,6 +87,11 @@ export function Tasks({ query }: { query: RecordQuery }) {
   };
 
   const nodes = list(q.node);
+  // Basit kip (spec/18): ayrinti filtreleri gizli, ama deger tasiyan cip gorunur kalir
+  // (paylasilan baglantidaki `team=` listeyi sessizce daraltmasin).
+  const adv = useAdvanced();
+  const shows = (k: Key) => adv || list(q[k]).length > 0;
+  const presets = adv ? PRESETS : PRESETS.filter((p) => SIMPLE_PRESETS.includes(p.value));
 
   return (
     <div className={s.page}>
@@ -102,7 +108,7 @@ export function Tasks({ query }: { query: RecordQuery }) {
 
       <div className={s.toolbar}>
         {/* Hazir gorunum: cipleri doldurur (adrese yazilir); cipler elle degisince hicbiri secili kalmaz. */}
-        <Segmented<PresetKey | ""> label="Hazır görünüm" options={[...PRESETS]} value={preset ?? ""}
+        <Segmented<PresetKey | ""> label="Hazır görünüm" options={[...presets]} value={preset ?? ""}
           onChange={(v) => {
             if (v === "") return;
             setSearch("");
@@ -124,17 +130,18 @@ export function Tasks({ query }: { query: RecordQuery }) {
           { value: "none", label: "Sorumlusuz" },
           ...L.meta.users.map((u) => ({ value: u.id, label: u.name, render: <Who user={u} /> })),
         ])}
-        {chip("priority", "Öncelik", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
+        {shows("priority") &&
+          chip("priority", "Öncelik", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
         <DueChip from={q.due_from ?? null} to={q.due_to ?? null} onChange={(due_from, due_to) => set({ due_from, due_to })} />
-        <NodeTreePicker rootKey="units" look="chip" label="Konu" value={null}
+        {shows("node") && <NodeTreePicker rootKey="units" look="chip" label="Konu" value={null}
           multi={{ values: nodes, onChange: (ids) => set({ node: ids.join(",") }) }}>
           {nodes.length === 0 ? <><Icon name="plus" size={13} /> Konu</> : (
             <>Konu: <b>{L.node(nodes[0])?.name ?? "?"}{nodes.length > 1 && ` +${nodes.length - 1}`}</b></>
           )}
-        </NodeTreePicker>
-        {chip("team", "Takım", L.plainTeams.map((t) => ({ value: t.id, label: t.name, render: <TeamName team={t} /> })))}
-        {chip("kind", "Tür", [{ value: "issue", label: KIND.issue }, { value: "task", label: KIND.task }])}
-        {L.pillars.length > 0 &&
+        </NodeTreePicker>}
+        {shows("team") && chip("team", "Takım", L.plainTeams.map((t) => ({ value: t.id, label: t.name, render: <TeamName team={t} /> })))}
+        {shows("kind") && chip("kind", "Tür", [{ value: "issue", label: KIND.issue }, { value: "task", label: KIND.task }])}
+        {L.pillars.length > 0 && shows("pillar") &&
           chip("pillar", "Pillar", [{ value: "none", label: "Pillar yok" }, ...L.pillars.map((n) => ({ value: n.id, label: n.name }))])}
         {dirty && (
           <Button variant="ghost" size="sm" title="Varsayılan görünüme dön (Hepsi)"
@@ -211,6 +218,8 @@ const COLS: { key: ColKey; label: string; width: number }[] = [
   { key: "updated", label: "Hareket", width: 100 },
 ];
 const DEFAULTS = Object.fromEntries(COLS.map((c) => [c.key, c.width])) as Record<ColKey, number>;
+/** Basit kipte dusen sutunlar (spec/18). */
+const ADVANCED_COLS: readonly ColKey[] = ["priority", "unit", "team"];
 
 /** `sortKey`: siralama tablo basina saklanir; Gorevler ile takim sayfasi ayri hatirlar. */
 export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
@@ -220,7 +229,9 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
   const [saved, setSaved] = useStored<Record<string, number>>("table.cols", {});
   const widths = resolveWidths(DEFAULTS, saved);
   const drag = useRef<{ key: ColKey; x: number; w: number } | null>(null);
-  const cols = COLS.filter((c) => showTeam || c.key !== "team");
+  const adv = useAdvanced();
+  const cols = COLS.filter((c) => (showTeam || c.key !== "team") && (adv || !ADVANCED_COLS.includes(c.key)));
+  const has = (k: ColKey) => cols.some((c) => c.key === k);
   const sorter = useSort(sortKey, rows, {
     title: (r) => r.title,
     status: (r) => STATUS_ORDER.indexOf(r.status),
@@ -286,7 +297,7 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
                   </span>
                 </td>
                 <td><Status status={r.status} /></td>
-                <td><PriorityTag priority={r.priority} bare /></td>
+                {has("priority") && <td><PriorityTag priority={r.priority} bare /></td>}
                 <td>
                   {owner === undefined ? <span className={s.dim}>—</span> : (
                     <span title={owner.name} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
@@ -295,8 +306,8 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
                   )}
                 </td>
                 <td><Due date={r.due_date} done={isDone(r.status)} actionLate={r.action_overdue} /></td>
-                <td className={s.unit} title={path.join(" › ")}>{path[path.length - 1] ?? "?"}</td>
-                {showTeam && <td><TeamName team={L.team(r.team_id)} /></td>}
+                {has("unit") && <td className={s.unit} title={path.join(" › ")}>{path[path.length - 1] ?? "?"}</td>}
+                {has("team") && <td><TeamName team={L.team(r.team_id)} /></td>}
                 <td className={s.nowrap}>{ago(r.updated_at)}</td>
               </tr>
             );

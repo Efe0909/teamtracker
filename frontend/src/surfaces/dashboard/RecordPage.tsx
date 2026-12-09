@@ -13,6 +13,7 @@ import { Cards } from "../../features/record/Cards";
 import { JoinBanner, RestrictedSkeleton } from "../../features/record/Join";
 import { ActionList, BallLine, CollapsibleProps, QuickAction, ReadOnlyNote, RecordHead } from "../../features/record/parts";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { navigate, useLocation } from "../../lib/router";
 import { Icon } from "../../ui/icons";
 import { cx, Link, Loading } from "../../ui/ui";
@@ -24,6 +25,7 @@ export function RecordPage({ id }: { id: Uuid }) {
   const [chatOpen, setChatOpen] = useDockOpen("record");
   const L = useLookup();
   const q = useRecord(id);
+  const adv = useAdvanced();
   // `?mention=<ad>`: etkinlik kisilerinden "yaz" (DM yok — ikizin sohbetine anmayla
   // gelinir). Bir kez okunur, adresten silinir; yalniz bu kayda uygulanir.
   const loc = useLocation();
@@ -50,7 +52,8 @@ export function RecordPage({ id }: { id: Uuid }) {
 
   return (
     <div className={s.recordPage}>
-      <nav className={s.crumb} aria-label="Konum">
+      {/* Basit kip (spec/18): konum cubugu yok. */}
+      {adv && <nav className={s.crumb} aria-label="Konum">
         <Link href={href({ name: "tasks", query: {} })}>Görevler</Link>
         {path.map((p, i) => (
           <span key={i} style={{ display: "contents" }}>
@@ -64,7 +67,7 @@ export function RecordPage({ id }: { id: Uuid }) {
         ))}
         <Icon name="chevron" size={13} />
         <b>{d.record.title}</b>
-      </nav>
+      </nav>}
       <div className={cx(s.recordBody, s.recordSolo)}>
         <div className={cx(s.recordMain, s.withDock)}>
           <div className={s.recordInner}>
@@ -78,7 +81,7 @@ export function RecordPage({ id }: { id: Uuid }) {
               <CollapsibleProps d={d}>
                 <Properties d={d} />
               </CollapsibleProps>
-              <BallLine d={d} />
+              {adv && <BallLine d={d} />}
             </div>
             {d.membership.restricted ? <RestrictedSkeleton label="Eylemler ve kartlar" /> : (
               <>

@@ -9,7 +9,7 @@ import { ApiError, errorText } from "../../api/client";
 import { useCreateEvent, useEvents, useRecords } from "../../api/hooks";
 import type { EventSummary, IsoDate, RecordSummary, Uuid } from "../../api/types";
 import { NodeListPicker, useNodesOf } from "../../features/nodes/NodePicker";
-import { QualityNote } from "../../features/record/QualityNote";
+import { CharCount, QualityNote } from "../../features/record/QualityNote";
 import { MarkdownField } from "../../ui/MarkdownField";
 import { parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
@@ -25,7 +25,8 @@ import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, kindTemplate, nodeName, placeLabel, WIDGET } from "./eventModel";
 import { href, type EventQuery } from "./routes";
-import { activeEventPreset, EVENT_PRESETS, eventPresetQuery, isEventUnfiltered, matchesEventQuery, type EventPresetKey } from "./eventPresets";
+import { useAdvanced } from "../../lib/uiMode";
+import { activeEventPreset, EVENT_PRESETS, eventPresetQuery, SIMPLE_EVENT_PRESETS, isEventUnfiltered, matchesEventQuery, type EventPresetKey } from "./eventPresets";
 import { DueChip } from "./Tasks";
 import { ErrorScreen } from "../errors/ErrorScreen";
 
@@ -42,6 +43,7 @@ export function Events({ query }: { query: EventQuery }) {
   const unfiltered = isEventUnfiltered(query);
   const [search, setSearch] = useState(query.search ?? "");
   const rail = useSidePanel("events", 280);
+  const adv = useAdvanced();
   const kinds = useNodesOf("event_types").filter((n) => n.node_type === "option");
   // `kind` tur dugumu id'lerinin listesi; pasif tur gecerli (eski etkinligin kirintisi onu suzer).
   const kindNodes = L.meta.nodes.filter((n) => list(query.kind).includes(n.id) && n.root_key === "event_types" && n.node_type === "option");
@@ -84,6 +86,9 @@ export function Events({ query }: { query: EventQuery }) {
       return pastView ? -d : d;
     });
   const any = preset !== "upcoming" || needle !== "";
+  // Basit kip (spec/18): Durum + tarih + arama; dolu gelen gizli cip yine gorunur.
+  const shows = (k: "kind" | "priority" | "person") => adv || list(query[k]).length > 0;
+  const presets = adv ? EVENT_PRESETS : EVENT_PRESETS.filter((p) => SIMPLE_EVENT_PRESETS.includes(p.value));
 
   // Filtre cipi: cok secenekli (VEYA); bos = hepsi; secim varsa cip dolu (gorevlerdeki gibi).
   const chip = (k: "kind" | "status" | "priority" | "person", label: string, options: Option<string>[]) => {
@@ -116,7 +121,7 @@ export function Events({ query }: { query: EventQuery }) {
         <div className={s.evMain}>
           <div className={s.toolbar}>
             {/* Hazir gorunum: cipleri doldurur; cipler elle degisince hicbiri secili kalmaz. */}
-            <Segmented<EventPresetKey | ""> label="Hazır görünüm" options={EVENT_PRESETS.map((t) => ({ ...t, count: counts[t.value] ?? 0 }))} value={preset ?? ""}
+            <Segmented<EventPresetKey | ""> label="Hazır görünüm" options={presets.map((t) => ({ ...t, count: counts[t.value] ?? 0 }))} value={preset ?? ""}
               onChange={(v) => {
                 if (v === "") return;
                 setSearch("");
@@ -131,9 +136,9 @@ export function Events({ query }: { query: EventQuery }) {
           <div className={s.filters}>
             <Icon name="filter" size={15} />
             {chip("status", "Durum", Object.entries(EVENT_STATUS).map(([v, o]) => ({ value: v, label: o.label })))}
-            {chip("kind", "Tür", [...kinds, ...kindNodes.filter((n) => !kinds.includes(n))].map((k) => ({ value: k.id, label: k.name })))}
-            {chip("priority", "Önem", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
-            {chip("person", "Sorumlu", [
+            {shows("kind") && chip("kind", "Tür", [...kinds, ...kindNodes.filter((n) => !kinds.includes(n))].map((k) => ({ value: k.id, label: k.name })))}
+            {shows("priority") && chip("priority", "Önem", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
+            {shows("person") && chip("person", "Sorumlu", [
               { value: "me", label: "Ben" },
               ...L.meta.users.map((u) => ({ value: u.id, label: u.name, render: <Who user={u} /> })),
             ])}
@@ -186,6 +191,8 @@ const weekdayFmt = new Intl.DateTimeFormat("tr", { day: "numeric", month: "short
 
 function EventTable({ rows }: { rows: EventSummary[] }) {
   const L = useLookup();
+  // Basit kip (spec/18): Onem ve Katilim sutunlari yok.
+  const adv = useAdvanced();
   const sorter = useSort("events", rows, {
     title: (e) => e.title,
     date: (e) => e.date,
@@ -208,18 +215,18 @@ function EventTable({ rows }: { rows: EventSummary[] }) {
           <col />
           <col style={{ width: 112 }} />
           <col style={{ width: 112 }} />
-          <col style={{ width: 92 }} />
+          {adv && <col style={{ width: 92 }} />}
           <col style={{ width: 116 }} />
-          <col style={{ width: 64 }} />
+          {adv && <col style={{ width: 64 }} />}
         </colgroup>
         <thead>
           <tr>
             <SortTh sorter={sorter} k="title" label="Etkinlik" />
             <SortTh sorter={sorter} k="date" label="Tarih" />
             <SortTh sorter={sorter} k="status" label="Durum" />
-            <SortTh sorter={sorter} k="priority" label="Önem" />
+            {adv && <SortTh sorter={sorter} k="priority" label="Önem" />}
             <SortTh sorter={sorter} k="owner" label="Sorumlu" />
-            <SortTh sorter={sorter} k="attendees" label="Katılım" />
+            {adv && <SortTh sorter={sorter} k="attendees" label="Katılım" />}
           </tr>
         </thead>
         <tbody>
@@ -248,9 +255,9 @@ function EventTable({ rows }: { rows: EventSummary[] }) {
                 )}
               </td>
               <td><Tag tone={EVENT_STATUS[e.status].tone}>{EVENT_STATUS[e.status].label}</Tag></td>
-              <td><PriorityTag priority={e.priority} bare /></td>
+              {adv && <td><PriorityTag priority={e.priority} bare /></td>}
               <td><Who user={L.user(e.owner_id)} /></td>
-              <td className={s.evNum}>{(e.attendees ?? 0) > 0 ? e.attendees : <span className={s.dim}>—</span>}</td>
+              {adv && <td className={s.evNum}>{(e.attendees ?? 0) > 0 ? e.attendees : <span className={s.dim}>—</span>}</td>}
             </tr>
           ); })}
         </tbody>
@@ -268,14 +275,13 @@ function TopLinked({ events, records }: { events: EventSummary[]; records: Recor
     .filter((r) => n.has(r.id))
     .sort((a, b) => (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0))
     .slice(0, 5);
+  // Bos panel cizilmez (spec/18): yer kaplayip "yok" demenin degeri yok.
+  if (top.length === 0) return null;
   return (
     <section className={cx(s.surface, s.evLinked)}>
       <div className={s.surfaceHead}>
         <Icon name="tasks" size={15} /> En çok bağlanan kayıtlar
       </div>
-      {top.length === 0 ? (
-        <Empty title="Bağlı kayıt yok">Etkinliklere bağlanan görevler burada sıralanır.</Empty>
-      ) : (
         <ol className={s.evLinkedList}>
           {top.map((r) => (
             <li key={r.id}>
@@ -288,7 +294,6 @@ function TopLinked({ events, records }: { events: EventSummary[]; records: Recor
             </li>
           ))}
         </ol>
-      )}
     </section>
   );
 }
@@ -443,13 +448,13 @@ function NewEventForm({ onCancel }: { onCancel: () => void }) {
         <span>Ad</span>
         <input className={ui.input} required maxLength={200} autoFocus placeholder="Örn. DC araba atölyesi"
           value={title} onChange={(e) => setTitle(e.target.value)} />
-        <small className={ui.fieldHint}>{Array.from(title.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={title} min={5} />
       </label>
       <div className={ui.field}>
         <span>Açıklama</span>
         <MarkdownField value={description} onChange={setDescription} label="Açıklama" rows={4}
           placeholder="Ne yapılacak, neden, kim için?" />
-        <small className={ui.fieldHint}>{Array.from(description.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+        <CharCount text={description} min={30} />
       </div>
       {!bypassQuality && <QualityNote />}
       <div className={ui.field}>

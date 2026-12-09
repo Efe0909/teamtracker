@@ -8,7 +8,23 @@
   border-radius: var(--r-md);
   background: var(--panel);
 }
-.toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 2px; padding: 3px 5px; border-bottom: 1px solid var(--line); }
+/* Secim menusu: secimin (ya da sag tikin) hemen ustunde yuzer; alan disina tasabilir. */
+.field { position: relative; }
+.toolbar {
+  position: absolute;
+  z-index: 20;
+  transform: translateY(calc(-100% - 6px));
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 2px;
+  padding: 3px 5px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--panel);
+  box-shadow: var(--sh-lg);
+  white-space: nowrap;
+}
 .toolbar button {
   display: grid;
   place-items: center;

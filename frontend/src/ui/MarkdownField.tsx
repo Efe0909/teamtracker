@@ -59,8 +59,23 @@ export function MarkdownField({ value, onChange, label, placeholder, rows = 4 }:
   const [caret, setCaret] = useState(0);
   const [formats, setFormats] = useState<Formats>(NO_FORMATS);
   const [linkEdit, setLinkEdit] = useState<LinkEdit | null>(null);
-  const latest = useRef({ value, onChange, L });
-  latest.current = { value, onChange, L };
+  // Bicim cubugu sabit degil (spec/18): metin secilince secimin ustunde, sag tikta imlecte
+  // acilir; secim bosalinca, Escape'te ya da alan odagi kaybedince kapanir.
+  const box = useRef<HTMLDivElement>(null);
+  const [menu, setMenuRaw] = useState<{ x: number; y: number } | null>(null);
+  // ponytail: cubuk genisligi sabit tahmin (~13 dugme); dar alanda sola yaslanir.
+  const setMenu = (p: { x: number; y: number } | null) => setMenuRaw(p === null ? null
+    : { x: Math.max(0, Math.min(p.x, (box.current?.clientWidth ?? 0) - 370)), y: p.y });
+  const placeMenu = () => {
+    const view = editor.current;
+    const sel = view?.state.selection.main;
+    if (!view || !sel || sel.empty) { setMenu(null); return; }
+    const at = view.coordsAtPos(sel.from);
+    const rect = box.current?.getBoundingClientRect();
+    setMenu(at === null || rect === undefined ? { x: 0, y: 0 } : { x: at.left - rect.left, y: at.top - rect.top });
+  };
+  const latest = useRef({ value, onChange, L, placeMenu });
+  latest.current = { value, onChange, L, placeMenu };
   const partial = useMemo(() => /(?:^|\s)@([\p{L}\p{N}_.-]*)$/u.exec(value.slice(0, caret))?.[1], [caret, value]);
   const suggestions = partial === undefined ? [] : L.meta.users
     .filter((u) => u.id !== L.me.id && handle(u.name).startsWith(handle(partial))).slice(0, 5);
@@ -84,7 +99,7 @@ export function MarkdownField({ value, onChange, label, placeholder, rows = 4 }:
       extensions: markdownExtensions({
         label, ...(placeholder === undefined ? {} : { placeholder }),
         onChange: (source) => { if (!syncing.current) latest.current.onChange(source); setLinkEdit(null); },
-        onSelection: setCaret,
+        onSelection: (pos) => { setCaret(pos); latest.current.placeMenu(); },
         onFormats: setFormats,
         onEditLink: setLinkEdit,
         completeMention: () => {
@@ -148,8 +163,11 @@ export function MarkdownField({ value, onChange, label, placeholder, rows = 4 }:
   ];
 
   return (
-    <div className={s.field}>
-      <div className={s.toolbar} role="toolbar" aria-label="Metin biçimlendirme" onMouseDown={(e) => e.preventDefault()}>
+    <div ref={box} className={s.field}
+      onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setMenu(null); }}
+      onKeyDown={(e) => { if (e.key === "Escape" && menu !== null) { e.stopPropagation(); setMenu(null); } }}>
+      {menu !== null && <div className={s.toolbar} role="toolbar" aria-label="Metin biçimlendirme"
+        style={{ left: menu.x, top: menu.y }} onMouseDown={(e) => e.preventDefault()}>
         {groups.map((group, g) => (
           <span key={g} style={{ display: "contents" }}>
             {g > 0 && <span className={s.separator} aria-hidden="true" />}
@@ -161,7 +179,7 @@ export function MarkdownField({ value, onChange, label, placeholder, rows = 4 }:
             ))}
           </span>
         ))}
-      </div>
+      </div>}
       {linkEdit !== null && <div className={s.linkEditor} role="group" aria-label="Bağlantıyı düzenle" onKeyDown={(e) => {
         if (e.key === "Escape") { e.preventDefault(); setLinkEdit(null); editor.current?.focus(); }
         if (e.key === "Enter") { e.preventDefault(); applyLink(); }
@@ -172,7 +190,12 @@ export function MarkdownField({ value, onChange, label, placeholder, rows = 4 }:
         <button type="button" onClick={applyLink}>Uygula</button>
         <button type="button" onClick={() => { setLinkEdit(null); editor.current?.focus(); }}>Vazgeç</button>
       </div>}
-      <div className={s.input}>
+      <div className={s.input} onContextMenu={(e) => {
+        const rect = box.current?.getBoundingClientRect();
+        if (rect === undefined) return;
+        e.preventDefault();
+        setMenu({ x: e.clientX - rect.left, y: e.clientY - rect.top });
+      }}>
         <div ref={mount} className={s.editor} style={{ minHeight: `${Math.max(2, rows) * 1.55 + 1.2}em` }} />
         {suggestions.length > 0 && <ul className={s.suggestions} role="listbox" aria-label="Kişi önerileri">
           {suggestions.map((u) => <li key={u.id}><button type="button" role="option" onMouseDown={(e) => e.preventDefault()} onClick={() => replaceMention(u)}>{u.name}</button></li>)}

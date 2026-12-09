@@ -11,6 +11,7 @@ import type { Material, Uuid } from "../../api/types";
 import r from "../../features/record/record.module.css";
 import { ago, formatDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { Icon } from "../../ui/icons";
 import { Button, cx, Dialog, IconButton, Segmented, ui, useToast } from "../../ui/ui";
 import {
@@ -57,6 +58,9 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
   // Öneriyi kabul edemeyene ya da kapsamı olmayana pasif öneri bile gösterilmez (spec/79 §9).
   const canSuggest = canEdit && L.can("use_generative_ai") && !(L.meta.external_off ?? []).includes("suggest");
   const [view, setView] = useState<View>("board");
+  // Bos widget tek dugmeye iner; tiklayinca pano acilir (spec/18, herkes).
+  const [expanded, setExpanded] = useState(false);
+  const adv = useAdvanced();
   const [openId, setOpenId] = useState<Uuid | null>(null);
   const [over, setOver] = useState<DropKey | null>(null);
   const dragging = useRef<Uuid | null>(null);
@@ -141,6 +145,24 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
 
   const lane = items.filter((m) => m.has_sponsor && !m.owned);
 
+  // Bos ve ekleme yetkisi yok: gosterecek de yapacak da bir sey yok.
+  if (items.length === 0 && !canEdit) return null;
+  if (items.length === 0 && !expanded) {
+    return (
+      <div className={cx(r.card, d.evWide)}>
+        <div className={r.cardHead}>
+          <Button size="sm" onClick={() => setExpanded(true)}><Icon name="box" size={14} /> Satın alım ekle</Button>
+          <span className={s.grow} />
+          {onRemove !== undefined && (
+            <span className={r.cardActs}>
+              <IconButton icon="trash" label="Widget'ı kaldır (veri silinmez)" onClick={onRemove} />
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cx(r.card, r.cardHover, d.evWide)}>
       <div className={r.cardHead}>
@@ -151,9 +173,10 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
           {HEALTH[health]}
         </span>
         <span className={s.grow} />
-        <ExcelExport eventId={eventId} items={items} />
-        <Segmented label="Görünüm" value={view} onChange={setView}
-          options={[{ value: "board", label: "Pano" }, { value: "list", label: "Liste" }]} />
+        {/* Basit kip (spec/18): Excel ve Pano/Liste anahtari yok. */}
+        {adv && <ExcelExport eventId={eventId} items={items} />}
+        {adv && <Segmented label="Görünüm" value={view} onChange={setView}
+          options={[{ value: "board", label: "Pano" }, { value: "list", label: "Liste" }]} />}
         {onRemove !== undefined && (
           <span className={r.cardActs}>
             <IconButton icon="trash" label="Widget'ı kaldır (veri silinmez)" onClick={onRemove} />

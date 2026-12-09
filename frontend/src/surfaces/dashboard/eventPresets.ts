@@ -14,6 +14,8 @@ export const EVENT_PRESETS = [
   { value: "pool", label: "Havuz" },
 ] as const;
 export type EventPresetKey = (typeof EVENT_PRESETS)[number]["value"] | "all";
+/** Basit kipte gorunen hazir gorunumler (spec/18). */
+export const SIMPLE_EVENT_PRESETS: readonly EventPresetKey[] = ["upcoming", "mine", "past"];
 
 const day = (d: Date, plus: number) => toIsoDay(new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus));
 
