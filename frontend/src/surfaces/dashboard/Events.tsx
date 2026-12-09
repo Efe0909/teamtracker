@@ -9,7 +9,7 @@ import { ApiError, errorText } from "../../api/client";
 import { useCreateEvent, useEvents, useRecords } from "../../api/hooks";
 import type { EventSummary, IsoDate, RecordSummary, Uuid } from "../../api/types";
 import { NodeListPicker, useNodesOf } from "../../features/nodes/NodePicker";
-import { QualityNote } from "../../features/record/QualityNote";
+import { CharCount, QualityNote } from "../../features/record/QualityNote";
 import { MarkdownField } from "../../ui/MarkdownField";
 import { parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
@@ -443,13 +443,13 @@ function NewEventForm({ onCancel }: { onCancel: () => void }) {
         <span>Ad</span>
         <input className={ui.input} required maxLength={200} autoFocus placeholder="Örn. DC araba atölyesi"
           value={title} onChange={(e) => setTitle(e.target.value)} />
-        <small className={ui.fieldHint}>{Array.from(title.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={title} min={5} />
       </label>
       <div className={ui.field}>
         <span>Açıklama</span>
         <MarkdownField value={description} onChange={setDescription} label="Açıklama" rows={4}
           placeholder="Ne yapılacak, neden, kim için?" />
-        <small className={ui.fieldHint}>{Array.from(description.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+        <CharCount text={description} min={30} />
       </div>
       {!bypassQuality && <QualityNote />}
       <div className={ui.field}>

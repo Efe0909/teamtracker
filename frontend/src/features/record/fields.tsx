@@ -11,7 +11,7 @@ import { isDone, KIND, PRIORITY, PRIORITY_ORDER, STATUS, STATUS_ORDER } from "..
 import { useLookup } from "../../lib/lookup";
 import { useAdvanced } from "../../lib/uiMode";
 import { DateField } from "../../ui/DateField";
-import { QualityNote } from "./QualityNote";
+import { CharCount, QualityNote } from "./QualityNote";
 import { MarkdownField } from "../../ui/MarkdownField";
 import { Icon, type IconName } from "../../ui/icons";
 import { Button, cx, Dialog, Due, Picker, PriorityTag, Status, TeamName, Tip, ui, useToast, Who } from "../../ui/ui";
@@ -145,7 +145,7 @@ export function Properties({ d }: { d: RecordDetail }) {
           <div className={ui.field}>
             <span>Kapanış notu</span>
             <MarkdownField value={closingNote} onChange={setClosingNote} label="Kapanış notu" rows={5} />
-            <small className={ui.fieldHint}>{Array.from(closingNote.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+            <CharCount text={closingNote} min={30} />
           </div>
           {!bypassQuality && <QualityNote />}
           <div className={ui.dact}>

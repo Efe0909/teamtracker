@@ -11,7 +11,7 @@ import { useStored } from "../../lib/stored";
 import { Icon } from "../../ui/icons";
 import { Avatar, Button, cx, Dialog, IconButton, KindTag, Picker, Popover, PriorityTag, Status, ui, useToast, Who, type Option } from "../../ui/ui";
 import { DueField } from "./fields";
-import { QualityNote } from "./QualityNote";
+import { CharCount, QualityNote } from "./QualityNote";
 import { InlineDescription } from "./InlineDescription";
 import { MarkdownField, MarkdownText } from "../../ui/MarkdownField";
 import s from "./record.module.css";
@@ -95,7 +95,7 @@ function TitleEdit({ d, onClose }: { d: RecordDetail; onClose: () => void }) {
         {/* Gorunur etiket dialog basligi; alan adini ondan alir. */}
         <input className={ui.input} aria-labelledby="dlg-title" value={v} onChange={(e) => setV(e.target.value)}
           maxLength={200} required autoFocus />
-        <small className={ui.fieldHint}>{Array.from(v.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={v} min={5} />
         {!bypassQuality && <QualityNote />}
         <div className={ui.dact}>
           <Button onClick={onClose}>Vazgeç</Button>
@@ -362,7 +362,7 @@ export function ActionList({ d }: { d: RecordDetail }) {
           <div className={ui.field}>
             <span>Kapanış notu</span>
             <MarkdownField value={closingNote} onChange={setClosingNote} label="Kapanış notu" rows={5} />
-            <small className={ui.fieldHint}>{Array.from(closingNote.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+            <CharCount text={closingNote} min={30} />
           </div>
           {!bypassQuality && <QualityNote />}
           <div className={ui.dact}>

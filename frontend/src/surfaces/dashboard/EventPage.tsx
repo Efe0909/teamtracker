@@ -17,7 +17,7 @@ import { DeleteButton } from "../../features/record/DeleteButton";
 import { navigate } from "../../lib/router";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import { InlineDescription } from "../../features/record/InlineDescription";
-import { QualityNote } from "../../features/record/QualityNote";
+import { CharCount, QualityNote } from "../../features/record/QualityNote";
 import r from "../../features/record/record.module.css";
 import { ago, formatDay, isDone, parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
@@ -250,7 +250,7 @@ function TitleEdit({ e, onClose }: { e: EventDetail; onClose: () => void }) {
       >
         <input className={ui.input} aria-labelledby="dlg-title" value={v} onChange={(ev) => setV(ev.target.value)}
           maxLength={200} required autoFocus />
-        <small className={ui.fieldHint}>{Array.from(v.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={v} min={5} />
         {!bypassQuality && <QualityNote />}
         <div className={ui.dact}>
           <Button onClick={onClose}>Vazgeç</Button>
