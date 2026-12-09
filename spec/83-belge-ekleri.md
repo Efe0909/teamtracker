@@ -88,7 +88,7 @@ Sıra (her adım reddedebilir; hata kodu parantezde):
 - `%PDF-` başlığı ve dosyanın son 1 KB'sinde `%%EOF` (yarım yüklemeyi yakalar; `corrupt_file`).
 - İçerik ayrıştırılmaz (betik/form denetimi yok); bu yüzden sunum D6'daki gibi indirme.
 
-## 4. Şema (göç 026)
+## 4. Şema (göç 028)
 
 ```sql
 alter table attachments

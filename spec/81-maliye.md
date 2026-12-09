@@ -72,7 +72,7 @@ net durum = kasa bakiyesi + SEB'den alacak − üyelere borç
 | D-18 | Profil ve hesap numaraları **global profil sayfasında** (spec/82), Maliye'de değil. | eskiz yorumu |
 | D-19 | Tedarikçi mükerrerleri **yumuşak, geri alınabilir** birleştirmeyle (spec/84); eskizdeki "Eşleştir" uyarısı kalır. | interview + "bu harika olmuş" |
 
-## 3. Veri modeli (göç 028)
+## 3. Veri modeli (göç 030)
 
 Para her yerde `numeric(12,2)`; float yok (spec/73 §5). Kur `numeric(12,6)`.
 
@@ -630,7 +630,7 @@ Her adım: `cargo clippy --all-targets`, `npm run build`, `npm test`, `backend/t
 - **SEB iadeleri**: `GET /api/finance/claim-slots` — SEB fonlu faturası olan her ay ve etkinlik,
   dosya açılmamışsa "Dosya açılmadı"; tıklayınca dosya açılır. Etkinlik dosyası açılırken etkinliğin
   SEB fonlu onaylı faturaları (dosyasız ya da taslak aylık dosyadakiler) dosyaya taşınır.
-- **Eylem atananları** (göç 029): `action_assignees`; `actions.owner_id` kalktı. API: `owner_ids`.
+- **Eylem atananları** (göç 031): `action_assignees`; `actions.owner_id` kalktı. API: `owner_ids`.
   Her atanan kayda katılımcı olur (K1 değişmedi).
 - **Bütçe/analiz/Excel**: `api/budget.rs` (`/api/finance/periods|budget|analysis` + `.xlsx`),
   şablonsuz tek sayfa Excel: `xlsx.rs`. Tekrarlayan giderler `api/recurring.rs`, mail şablonları
