@@ -11,9 +11,11 @@ describe("profil adresi", () => {
     expect(profileHref("info", null)).toBe("/profile");
     expect(profileHref("accounts", "/finance/invoices/new")).toBe("/profile?tab=accounts&return=%2Ffinance%2Finvoices%2Fnew");
     expect(profileTab("nope")).toBe("info");
+    // Masaustunde eski profil adresi Ayarlar'a duser; donus adresi korunur.
     const r = parse(new URL("http://x/profile?tab=accounts&return=/finance/invoices/new"));
-    expect(r).toEqual({ name: "profile", tab: "accounts", ret: "/finance/invoices/new" });
-    expect(href(r)).toBe("/profile?tab=accounts&return=%2Ffinance%2Finvoices%2Fnew");
+    expect(r).toEqual({ name: "settings", section: "accounts", ret: "/finance/invoices/new" });
+    expect(href(r)).toBe("/settings/accounts?return=%2Ffinance%2Finvoices%2Fnew");
+    expect(parse(new URL("http://x/profile"))).toEqual({ name: "settings", section: "profile", ret: null });
     expect(parseApp(new URL("http://x/profile?tab=privacy"))).toEqual({ name: "profile", tab: "privacy", ret: null });
   });
 

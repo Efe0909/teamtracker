@@ -14,6 +14,14 @@ pub async fn get(
     Ok(Json(domain_events::get(&st, &me, id).await?))
 }
 
+/// KALICI silme (`delete_records`).
+pub async fn delete(
+    State(st): State<AppState>, CurrentUser(me): CurrentUser, Path(raw): Path<String>,
+) -> Result<axum::http::StatusCode> {
+    domain_events::delete(&st, &me, common::id(&raw)?).await?;
+    Ok(axum::http::StatusCode::NO_CONTENT)
+}
+
 pub async fn create(
     State(st): State<AppState>, CurrentUser(me): CurrentUser, Body(b): Body<NewEvent>,
 ) -> Result<Json<Created>> {
@@ -209,9 +217,18 @@ pub(crate) async fn material_brief(
     Ok(Json(domain_events::material_brief(&st, &me, id, q).await?))
 }
 
-pub async fn purchases_xlsx(State(st): State<AppState>, CurrentUser(me): CurrentUser, Path(raw): Path<String>) -> Result<Response> {
+#[derive(serde::Deserialize)]
+pub struct XlsxQuery {
+    /// Onay bekleyenler de dahil (`?all=true`).
+    #[serde(default)]
+    all: bool,
+}
+
+pub async fn purchases_xlsx(
+    State(st): State<AppState>, CurrentUser(me): CurrentUser, Path(raw): Path<String>, Query(q): Query<XlsxQuery>,
+) -> Result<Response> {
     let id = common::id(&raw)?;
-    let file = domain_events::purchases_xlsx(&st, &me, id).await?;
+    let file = domain_events::purchases_xlsx(&st, &me, id, q.all).await?;
     Ok(([
         (header::CONTENT_TYPE, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet".to_string()),
         (header::CACHE_CONTROL, "no-store".into()),

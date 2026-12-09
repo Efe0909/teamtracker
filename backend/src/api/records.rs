@@ -85,6 +85,12 @@ pub async fn unpin(State(st): State<AppState>, CurrentUser(me): CurrentUser, Pat
     Ok(Json(records::unpin(&st, &me, id).await?))
 }
 
+/// KALICI silme (`delete_records`).
+pub async fn delete(State(st): State<AppState>, CurrentUser(me): CurrentUser, Path(raw): Path<String>) -> Result<StatusCode> {
+    records::delete(&st, &me, crate::api::common::id(&raw)?).await?;
+    Ok(StatusCode::NO_CONTENT)
+}
+
 pub async fn set_card_order(
     State(st): State<AppState>, CurrentUser(me): CurrentUser, Path(raw): Path<String>, Body(b): Body<CardOrder>,
 ) -> Result<Json<Detail>> {

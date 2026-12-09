@@ -9,121 +9,89 @@ import type { RecordSummary } from "../../api/types";
 import { resolveWidths, clampWidth } from "../../lib/columns";
 import { useSort } from "../../lib/sort";
 import { useStored } from "../../lib/stored";
-import { ago, isDone, KIND, PRIORITY, PRIORITY_ORDER, STATUS, STATUS_ORDER } from "../../lib/labels";
+import { ago, formatDay, isDone, KIND, PRIORITY, PRIORITY_ORDER, STATUS, STATUS_ORDER } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
+import { DateField } from "../../ui/DateField";
 import { Icon } from "../../ui/icons";
 import { SortTh } from "../../ui/SortTh";
 import {
-  Avatar, Button, Dialog, Due, Empty, IconButton, KindTag, Link, Loading, Picker, PriorityTag, Segmented, Status, Tag, TeamName, ui, Who,
+  Avatar, Button, cx, Dialog, Due, Empty, KindTag, Link, Loading, MultiPicker, Popover, PriorityTag, Segmented, Status, TeamName, ui, Who,
   type Option,
 } from "../../ui/ui";
 import { NodeTreePicker } from "../../features/nodes/NodePicker";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
+import { activePreset, isUnfiltered, PRESETS, presetQuery, SIMPLE_PRESETS, type PresetKey } from "./taskPresets";
+import { useAdvanced } from "../../lib/uiMode";
 
 type Key = keyof RecordQuery;
 
-/** Hazir sureler: yalniz "Hizli" cipini doldurur (sunucudaki `quick` degerleri). */
-const QUICK_OPTIONS: Option<string>[] = [
-  { value: "week", label: "Bu hafta" },
-  { value: "my_actions", label: "Açık eylemim" },
-  { value: "overdue", label: "Geciken" },
-  { value: "unassigned", label: "Atanmamış" },
-];
-
-/** Cip durumu: presetler bu anahtarlari doldurur; etkin preset = tum cipler eslesiyor. */
-const CHIP_KEYS = ["status", "done", "person", "priority", "node", "team", "kind", "pillar", "quick"] as const;
-type ChipState = Partial<Record<(typeof CHIP_KEYS)[number], string>>;
-
-/** Presetler yalniz cip degerlerini yazar; kendi gizli sorgusu yok. Kapali kayitlar varsayilan olarak gizli. */
-const PRESETS: { value: string; label: string; filters: ChipState }[] = [
-  { value: "all", label: "Hepsi", filters: { done: "false" } },
-  { value: "mine", label: "Bana atanmış", filters: { done: "false", person: "me" } },
-  { value: "week", label: "Bu hafta", filters: { done: "false", quick: "week" } },
-  { value: "my_actions", label: "Açık eylemim", filters: { done: "false", quick: "my_actions" } },
-  { value: "overdue", label: "Geciken", filters: { done: "false", quick: "overdue" } },
-  { value: "unassigned", label: "Atanmamış", filters: { done: "false", quick: "unassigned" } },
-];
-
-/** URL'deki cip durumu. Durum ve done yoksa kapali kayitlar gizli (done=false). */
-function chipState(q: RecordQuery): ChipState {
-  const st: ChipState = {};
-  for (const k of CHIP_KEYS) {
-    const v = q[k];
-    if (v !== undefined && v !== "") st[k] = v;
-  }
-  if (q.status === undefined && q.done === undefined) st.done = "false";
-  return st;
-}
+const list = (v: string | undefined) => (v ?? "").split(",").filter(Boolean);
 
 export function Tasks({ query }: { query: RecordQuery }) {
   const L = useLookup();
   const [creating, setCreating] = useState(false);
+  // Adres bos acilirsa varsayilan gorunum ("Hepsi") cipleriyle DOLDURULUR; sorgu
+  // gizli degil, cipler gorunur ve duzenlenebilir.
+  const unfiltered = isUnfiltered(query);
+  const q: RecordQuery = unfiltered ? presetQuery("all") : query;
   // Arama kutusu yerel; yazmayi 300ms bekleyip URL'e yazar.
-  const [search, setSearch] = useState(query.search ?? "");
-  // Durum ve done yoksa kapali kayitlar sunucuda da dusulur (varsayilan gorunum).
-  const rows = useRecords(query.status === undefined && query.done === undefined ? { ...query, done: "false" } : query);
+  const [search, setSearch] = useState(q.search ?? "");
+  const rows = useRecords(q);
 
   useEffect(() => {
     document.title = "Görevler — EkipTakip";
   }, []);
   useEffect(() => {
-    if ((query.search ?? "") === search) return;
+    if (unfiltered) navigate(href({ name: "tasks", query: presetQuery("all") }), { replace: true });
+  }, [unfiltered]);
+  useEffect(() => {
+    if ((q.search ?? "") === search) return;
     const t = window.setTimeout(() => set({ search }), 300);
     return () => window.clearTimeout(t);
     // `set` her cizimde yeni; bagimlilik bilerek yalniz arama metni.
   }, [search]);
 
   function set(p: { [K in Key]?: string | undefined }) {
-    const next: RecordQuery = { ...query };
+    const next: RecordQuery = { ...q };
     for (const [k, v] of Object.entries(p) as [Key, string | undefined][]) {
       if (v === undefined || v === "") delete next[k];
       else (next as Record<string, string>)[k] = v;
     }
-    navigate(href({ name: "tasks", query: next }), { replace: true });
+    // Tum ciplerin bosalmasi "adres bos" sayilmasin (varsayilan gorunume donerdi):
+    // zararsiz `sort` anahtari adreste kalir.
+    navigate(href({ name: "tasks", query: Object.keys(next).length === 0 ? { sort: "activity" } : next }), { replace: true });
   }
 
   const data = rows.data ?? [];
   const open = data.filter((r) => !isDone(r.status)).length;
-  const any = Object.keys(query).length > 0;
-  const state = chipState(query);
-  const activePreset = PRESETS.find((p) => CHIP_KEYS.every((k) => state[k] === p.filters[k]))?.value ?? "";
-  // Preset: once tum cipleri siler, sonra presetin cipleri yazilir.
-  function applyPreset(value: string) {
-    const p = PRESETS.find((x) => x.value === value);
-    if (p === undefined) return;
-    const patch: { [K in Key]?: string | undefined } = {};
-    for (const k of CHIP_KEYS) patch[k] = p.filters[k];
-    set(patch);
-  }
+  const preset = activePreset(q);
+  const dirty = preset !== "all" || (q.search ?? "") !== "";
 
-  // Filtre cipi: bos deger "Hepsi"; secim varsa cip dolu ve degeri gosterir.
+  // Filtre cipi: cok secenekli (VEYA); bos = hepsi; secim varsa cip dolu.
   const chip = (k: Key, label: string, options: Option<string>[]) => {
-    const v = query[k] ?? "";
-    const cur = options.find((o) => o.value === v);
+    const vals = list(q[k]);
+    const names = vals.map((v) => options.find((o) => o.value === v)?.label ?? "?");
     return (
-      <Picker
-        look="chip"
-        label={label}
-        active={v !== ""}
-        value={v}
-        options={[{ value: "", label: "Hepsi" }, ...options]}
-        onChange={(x) => set({ [k]: x })}
-      >
-        {v === "" ? (
-          <>
-            <Icon name="plus" size={13} /> {label}
-          </>
+      <MultiPicker label={label} active={vals.length > 0} options={options} value={vals}
+        onChange={(v) => set({ [k]: v.join(",") })}>
+        {names.length === 0 ? (
+          <><Icon name="plus" size={13} /> {label}</>
         ) : (
-          <>
-            {label}: <b>{cur?.label ?? "?"}</b>
-          </>
+          <>{label}: <b>{names[0]}{names.length > 1 && ` +${names.length - 1}`}</b></>
         )}
-      </Picker>
+      </MultiPicker>
     );
   };
+
+  const nodes = list(q.node);
+  // Basit kip (spec/18): ayrinti filtreleri gizli, ama deger tasiyan cip gorunur kalir
+  // (paylasilan baglantidaki `team=` listeyi sessizce daraltmasin).
+  const adv = useAdvanced();
+  const shows = (k: Key) => adv || list(q[k]).length > 0;
+  const presets = adv ? PRESETS : PRESETS.filter((p) => SIMPLE_PRESETS.includes(p.value));
 
   return (
     <div className={s.page}>
@@ -139,8 +107,13 @@ export function Tasks({ query }: { query: RecordQuery }) {
       </div>
 
       <div className={s.toolbar}>
-        <Segmented label="Hazır süzgeçler" options={PRESETS.map((p) => ({ value: p.value, label: p.label }))} value={activePreset}
-          onChange={applyPreset} />
+        {/* Hazir gorunum: cipleri doldurur (adrese yazilir); cipler elle degisince hicbiri secili kalmaz. */}
+        <Segmented<PresetKey | ""> label="Hazır görünüm" options={[...presets]} value={preset ?? ""}
+          onChange={(v) => {
+            if (v === "") return;
+            setSearch("");
+            navigate(href({ name: "tasks", query: presetQuery(v) }), { replace: true });
+          }} />
         <label className={s.search}>
           <Icon name="search" size={15} />
           <span className="visually-hidden">Ara</span>
@@ -151,34 +124,28 @@ export function Tasks({ query }: { query: RecordQuery }) {
 
       <div className={s.filters}>
         <Icon name="filter" size={15} />
-        {/* Durum: varsayilan "Kapalı hariç" (done=false); kapali kayitlari yalniz "Kapalı" secilince gorulur. */}
-        <Picker
-          look="chip"
-          label="Durum"
-          active
-          value={query.status ?? (query.done === "true" ? "closed" : "active")}
-          options={[{ value: "active", label: "Kapalı hariç" }, ...STATUS_ORDER.map((v) => ({ value: v, label: STATUS[v], render: <Status status={v} /> }))]}
-          onChange={(x) => set(x === "active" ? { status: undefined, done: "false" } : { status: x, done: undefined })}
-        >
-          Durum: <b>{query.status !== undefined ? STATUS[query.status as keyof typeof STATUS] : query.done === "true" ? "Kapalı" : "Kapalı hariç"}</b>
-        </Picker>
+        {chip("status", "Durum", STATUS_ORDER.map((v) => ({ value: v, label: STATUS[v], render: <Status status={v} /> })))}
         {chip("person", "Sorumlu", [
           { value: "me", label: "Ben" },
           { value: "none", label: "Sorumlusuz" },
           ...L.meta.users.map((u) => ({ value: u.id, label: u.name, render: <Who user={u} /> })),
         ])}
-        {chip("priority", "Öncelik", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
-        <NodeTreePicker rootKey="units" look="chip" label="Konu" value={query.node ?? null} onChange={(id) => set({ node: id })}>
-          {query.node === undefined ? <><Icon name="plus" size={13} /> Konu</> : <>Konu: <b>{L.node(query.node)?.name ?? "?"}</b></>}
-        </NodeTreePicker>
-        {query.node !== undefined && <IconButton icon="x" label="Konu süzgecini kaldır" onClick={() => set({ node: undefined })} />}
-        {chip("team", "Takım", L.plainTeams.map((t) => ({ value: t.id, label: t.name, render: <TeamName team={t} /> })))}
-        {chip("kind", "Tür", [{ value: "issue", label: KIND.issue }, { value: "task", label: KIND.task }])}
-        {chip("quick", "Hızlı", QUICK_OPTIONS)}
-        {L.pillars.length > 0 &&
+        {shows("priority") &&
+          chip("priority", "Öncelik", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
+        <DueChip from={q.due_from ?? null} to={q.due_to ?? null} onChange={(due_from, due_to) => set({ due_from, due_to })} />
+        {shows("node") && <NodeTreePicker rootKey="units" look="chip" label="Konu" value={null}
+          multi={{ values: nodes, onChange: (ids) => set({ node: ids.join(",") }) }}>
+          {nodes.length === 0 ? <><Icon name="plus" size={13} /> Konu</> : (
+            <>Konu: <b>{L.node(nodes[0])?.name ?? "?"}{nodes.length > 1 && ` +${nodes.length - 1}`}</b></>
+          )}
+        </NodeTreePicker>}
+        {shows("team") && chip("team", "Takım", L.plainTeams.map((t) => ({ value: t.id, label: t.name, render: <TeamName team={t} /> })))}
+        {shows("kind") && chip("kind", "Tür", [{ value: "issue", label: KIND.issue }, { value: "task", label: KIND.task }])}
+        {L.pillars.length > 0 && shows("pillar") &&
           chip("pillar", "Pillar", [{ value: "none", label: "Pillar yok" }, ...L.pillars.map((n) => ({ value: n.id, label: n.name }))])}
-        {any && (
-          <Button variant="ghost" size="sm" onClick={() => { setSearch(""); navigate(href({ name: "tasks", query: {} }), { replace: true }); }}>
+        {dirty && (
+          <Button variant="ghost" size="sm" title="Varsayılan görünüme dön (Hepsi)"
+            onClick={() => { setSearch(""); navigate(href({ name: "tasks", query: presetQuery("all") }), { replace: true }); }}>
             Temizle
           </Button>
         )}
@@ -203,6 +170,41 @@ export function Tasks({ query }: { query: RecordQuery }) {
   );
 }
 
+/** Son tarih araligi cipi: kaydin ya da acik eyleminin tarihi bu aralikta (iki uc da bos olabilir). */
+export function DueChip({ from, to, onChange, label = "Son tarih" }: {
+  label?: string; from: string | null; to: string | null; onChange: (from: string | undefined, to: string | undefined) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const on = from !== null || to !== null;
+  const text = from !== null && to !== null ? `${formatDay(from)} – ${formatDay(to)}`
+    : from !== null ? `${formatDay(from)} ve sonrası` : to !== null ? `${formatDay(to)} ve öncesi` : "";
+  return (
+    <Popover open={open} onOpenChange={setOpen}
+      trigger={
+        <button type="button" className={cx(ui.trigger, ui["look-chip"], on && ui.triggerOn)}
+          aria-label={`${label}: ${on ? text : "hepsi"}`}>
+          <span className={ui.triggerVal}>{on ? <>{label}: <b>{text}</b></> : <><Icon name="plus" size={13} /> {label}</>}</span>
+          <Icon name="updown" size={14} />
+        </button>
+      }>
+      <div className={ui.formStack}>
+        <div className={ui.field}>
+          <span>Başlangıç</span>
+          {/* Ters aralik olmaz: baslangic bitisi geciyorsa bitis baslangica cekilir (ve tersi). */}
+          <DateField aria-label="Son tarih başlangıcı" value={from} clearable
+            onChange={(v) => onChange(v ?? undefined, v !== null && to !== null && v > to ? v : (to ?? undefined))} />
+        </div>
+        <div className={ui.field}>
+          <span>Bitiş</span>
+          <DateField aria-label="Son tarih bitişi" value={to} clearable
+            onChange={(v) => onChange(v !== null && from !== null && v < from ? v : (from ?? undefined), v ?? undefined)} />
+        </div>
+        {on && <Button variant="ghost" size="sm" onClick={() => { onChange(undefined, undefined); setOpen(false); }}>Tarihi temizle</Button>}
+      </div>
+    </Popover>
+  );
+}
+
 /** Tablo: gorev listesi ve takim sayfasi AYNI satiri cizer. */
 type ColKey = "title" | "status" | "priority" | "owner" | "due" | "unit" | "team" | "updated";
 const COLS: { key: ColKey; label: string; width: number }[] = [
@@ -216,6 +218,8 @@ const COLS: { key: ColKey; label: string; width: number }[] = [
   { key: "updated", label: "Hareket", width: 100 },
 ];
 const DEFAULTS = Object.fromEntries(COLS.map((c) => [c.key, c.width])) as Record<ColKey, number>;
+/** Basit kipte dusen sutunlar (spec/18). */
+const ADVANCED_COLS: readonly ColKey[] = ["priority", "unit", "team"];
 
 /** `sortKey`: siralama tablo basina saklanir; Gorevler ile takim sayfasi ayri hatirlar. */
 export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
@@ -225,7 +229,9 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
   const [saved, setSaved] = useStored<Record<string, number>>("table.cols", {});
   const widths = resolveWidths(DEFAULTS, saved);
   const drag = useRef<{ key: ColKey; x: number; w: number } | null>(null);
-  const cols = COLS.filter((c) => showTeam || c.key !== "team");
+  const adv = useAdvanced();
+  const cols = COLS.filter((c) => (showTeam || c.key !== "team") && (adv || !ADVANCED_COLS.includes(c.key)));
+  const has = (k: ColKey) => cols.some((c) => c.key === k);
   const sorter = useSort(sortKey, rows, {
     title: (r) => r.title,
     status: (r) => STATUS_ORDER.indexOf(r.status),
@@ -283,12 +289,6 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
                   <span className={s.rowTitle}>
                     <Link href={to}>{r.title}</Link>
                     <KindTag kind={r.kind} />
-                    {/* Etkinligin ikiziyse etiket etkinlige goturur (spec/73 §3a). */}
-                    {r.event_id !== null && (
-                      <Link href={href({ name: "event", id: r.event_id })} className={s.evTag} title="Bu kayıt bir etkinliğin kaydı — etkinliğe git">
-                        <Tag tone="neutral"><Icon name="calendar" size={12} /> Etkinlik</Tag>
-                      </Link>
-                    )}
                     {r.messages > 0 && (
                       <span className={s.msgs} title={`${r.messages} mesaj`}>
                         <Icon name="chat" size={13} /> {r.messages}
@@ -297,7 +297,7 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
                   </span>
                 </td>
                 <td><Status status={r.status} /></td>
-                <td><PriorityTag priority={r.priority} bare /></td>
+                {has("priority") && <td><PriorityTag priority={r.priority} bare /></td>}
                 <td>
                   {owner === undefined ? <span className={s.dim}>—</span> : (
                     <span title={owner.name} style={{ display: "inline-flex", alignItems: "center", gap: 7 }}>
@@ -306,8 +306,8 @@ export function RecordTable({ rows, showTeam = true, sortKey = "records" }: {
                   )}
                 </td>
                 <td><Due date={r.due_date} done={isDone(r.status)} actionLate={r.action_overdue} /></td>
-                <td className={s.unit} title={path.join(" › ")}>{path[path.length - 1] ?? "?"}</td>
-                {showTeam && <td><TeamName team={L.team(r.team_id)} /></td>}
+                {has("unit") && <td className={s.unit} title={path.join(" › ")}>{path[path.length - 1] ?? "?"}</td>}
+                {has("team") && <td><TeamName team={L.team(r.team_id)} /></td>}
                 <td className={s.nowrap}>{ago(r.updated_at)}</td>
               </tr>
             );

@@ -233,7 +233,7 @@ select pg_temp.seed_id('period:' || key),
          || ' · ' || to_char(start_on, 'YYYY-MM'), daterange(start_on::date, end_on::date, '[)')
 from seed_periods;
 
--- Etkinliklerin ikiz kayitlari ve satin alim widget'lari gercek backend kalibinda.
+-- Etkinlikler (kendi sohbetleriyle, goc 026) ve satin alim widget'lari gercek backend kalibinda.
 create temporary table seed_events (
   key text primary key, title text, kind_order integer, status text,
   day date, owner_handle text, attendees integer
@@ -246,23 +246,14 @@ insert into seed_events values
   ('fair', 'Kampüs bilim şenliği', 4, 'confirmed', current_date + 18, 'selin', 200),
   ('visit', 'Teknoloji merkezi gezisi', 3, 'planning', current_date + 70, 'mert', 25);
 insert into chats (id) select pg_temp.seed_id('chat:' || key) from seed_events;
-insert into records (id, unit_id, chat_id, kind, title, description, status, owner_id, created_by)
-select pg_temp.seed_id('record:' || key), 'a9394863-062f-5089-abd3-2a8c418fb542',
-       pg_temp.seed_id('chat:' || key), 'task', title,
-       'Etkinliğin satın alımları, faturaları ve bütçe takibi bu kayıtta bir araya gelir.',
-       case when status = 'done' then 'closed' else 'open' end,
-       pg_temp.seed_user(owner_handle), pg_temp.seed_user(owner_handle)
-from seed_events;
-insert into events (id, record_id, title, kind_id, status, owner_id, date, place, attendees, description, created_by)
-select pg_temp.seed_id('event:' || e.key), pg_temp.seed_id('record:' || e.key), e.title, n.id, e.status,
+insert into events (id, chat_id, title, kind_id, status, owner_id, date, place, attendees, description, created_by)
+select pg_temp.seed_id('event:' || e.key), pg_temp.seed_id('chat:' || e.key), e.title, n.id, e.status,
        pg_temp.seed_user(e.owner_handle), e.day, 'Kampüs etkinlik alanı', e.attendees,
        'Maliye örneği: etkinliğe bağlı alımlar ve SEB iade dosyası birlikte izlenir.', pg_temp.seed_user(e.owner_handle)
 from seed_events e join nodes n on n.parent_id = (select id from nodes where key = 'event_types')
   and n.sort_order = e.kind_order;
 insert into event_participants (event_id, user_id, role)
 select pg_temp.seed_id('event:' || key), pg_temp.seed_user(owner_handle), 'Etkinlik sorumlusu' from seed_events;
-insert into record_participants (record_id, user_id)
-select pg_temp.seed_id('record:' || key), pg_temp.seed_user(owner_handle) from seed_events;
 insert into event_teams (event_id, team_id)
 select pg_temp.seed_id('event:' || key), 'b7d5cc5f-ef59-594b-a67a-6a356fd372f3' from seed_events;
 insert into event_widgets (event_id, widget_type, position)
@@ -522,5 +513,88 @@ Teşekkürler,
 {{sender_name}}$body$, pg_temp.seed_user('zeynep'));
 
 \endif
+
+-- === etkinlikler ===
+-- Tarihler CURRENT_DATE'e gore: tohum hangi gun kosarsa kossun "Bu hafta",
+-- "Yaklasan" ve "Gecmis" dolu kalir. Havuz = tarihsiz (date null). Her etkinligin
+-- kendi sohbeti var (026). Turler ve yerler Etkinlik Yonetimi altindaki kokten
+-- gelir; yer dugumleri sabit id ile (yeniden tohumda cift olmaz). Etkinlikler
+-- truncate'in cascade'iyle silinir, tekrar eklenir.
+insert into nodes (id,parent_id,name,node_type,sort_order) values
+  ('1c000001-0000-4000-8000-000000000000',(select id from nodes where key = 'event_locations'),'Merkez Salon','location',0),
+  ('1c000002-0000-4000-8000-000000000000',(select id from nodes where key = 'event_locations'),'Atölye 2','location',1),
+  ('1c000003-0000-4000-8000-000000000000',(select id from nodes where key = 'event_locations'),'Kongre Merkezi','location',2),
+  ('1c000004-0000-4000-8000-000000000000',(select id from nodes where key = 'event_locations'),'Dış saha','location',3)
+on conflict (id) do nothing;
+
+insert into chats (id) values
+  ('cc000001-0000-4000-8000-000000000000'),('cc000002-0000-4000-8000-000000000000'),('cc000003-0000-4000-8000-000000000000'),
+  ('cc000004-0000-4000-8000-000000000000'),('cc000005-0000-4000-8000-000000000000'),('cc000006-0000-4000-8000-000000000000'),
+  ('cc000007-0000-4000-8000-000000000000'),('cc000008-0000-4000-8000-000000000000'),('cc000009-0000-4000-8000-000000000000'),
+  ('cc00000a-0000-4000-8000-000000000000'),('cc00000b-0000-4000-8000-000000000000'),('cc00000c-0000-4000-8000-000000000000'),
+  ('cc00000d-0000-4000-8000-000000000000');
+
+-- kind_id: Etkinlik Turleri altindaki secenek; location_id: yer dugumu ya da null.
+insert into events (id,title,status,priority,owner_id,date,start_time,location_id,attendees,description,created_by,chat_id,kind_id) values
+  ('ee000001-0000-4000-8000-000000000000','Üç aylık performans değerlendirmesi','done','high','4f5c8d98-3962-5a7d-b38f-c4a7b023d676',current_date - 25,time '10:00','1c000001-0000-4000-8000-000000000000',12,'Ekip liderleriyle çeyrek sonu değerlendirmesi. Tutanak yazıldı.','075deca4-2769-59ea-ace4-039eed00ca23','cc000001-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Toplantı')),
+  ('ee000002-0000-4000-8000-000000000000','Güvenlik farkındalık eğitimi','done','medium','f1b9e26d-3b3f-40db-a500-f25a3bd05c2c',current_date - 12,time '14:00','1c000002-0000-4000-8000-000000000000',20,'Oltalama ve parola hijyeni. Katılım listesi kapatıldı.','075deca4-2769-59ea-ace4-039eed00ca23','cc000002-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Eğitim')),
+  ('ee000003-0000-4000-8000-000000000000','Ekip kahvaltısı','planning','medium','84f19ab9-1788-4761-9181-2ac9f0b7a436',current_date - 2,null,null,10,'Mekan kesinleşmedi, bütçe onayı bekleniyor.','075deca4-2769-59ea-ace4-039eed00ca23','cc000003-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Sosyal')),
+  ('ee000004-0000-4000-8000-000000000000','Tasarım sprint planlama','confirmed','high','075deca4-2769-59ea-ace4-039eed00ca23',current_date - 3,time '09:30','1c000001-0000-4000-8000-000000000000',8,'Afiş ve sosyal medya takvimi için sprint planı.','075deca4-2769-59ea-ace4-039eed00ca23','cc000004-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Toplantı')),
+  ('ee000005-0000-4000-8000-000000000000','Ekip yemeği','planning','low','8bb5cdb7-eabe-444b-bce5-350d58d623e8',current_date,null,null,9,'Bu akşam. Yer ve katılım listesi açık.','075deca4-2769-59ea-ace4-039eed00ca23','cc000005-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Sosyal')),
+  ('ee000006-0000-4000-8000-000000000000','Bölgesel tedarikçi konferansı','confirmed','critical','4f5c8d98-3962-5a7d-b38f-c4a7b023d676',current_date + 4,time '09:00','1c000003-0000-4000-8000-000000000000',150,'Tedarikçi ve lojistik ortaklarıyla yıllık buluşma.','075deca4-2769-59ea-ace4-039eed00ca23','cc000006-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Konferans')),
+  ('ee000007-0000-4000-8000-000000000000','Yeni ürün eğitimi','planning','high','075deca4-2769-59ea-ace4-039eed00ca23',current_date + 12,time '13:30','1c000002-0000-4000-8000-000000000000',15,'Yeni hat için operatör eğitimi.','075deca4-2769-59ea-ace4-039eed00ca23','cc000007-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Eğitim')),
+  ('ee000008-0000-4000-8000-000000000000','Tedarikçi saha ziyareti','idea','medium','f1b9e26d-3b3f-40db-a500-f25a3bd05c2c',current_date + 35,null,'1c000004-0000-4000-8000-000000000000',4,'Üretici tesisinde kalite kontrol süreçlerini yerinde görmek.','075deca4-2769-59ea-ace4-039eed00ca23','cc000008-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Saha ziyareti')),
+  ('ee000009-0000-4000-8000-000000000000','Bahar pikniği','idea','low','6a39d915-1ee4-44d2-b14b-323d87a5828e',current_date + 70,null,null,60,'Bahar başı, tüm birimler için açık piknik.','075deca4-2769-59ea-ace4-039eed00ca23','cc000009-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Sosyal')),
+  ('ee00000a-0000-4000-8000-000000000000','Aylık bütçe toplantısı','cancelled','high','84f19ab9-1788-4761-9181-2ac9f0b7a436',current_date + 20,time '11:00','1c000001-0000-4000-8000-000000000000',6,'İptal: katılımcılar yoğun, yeni tarih açılmadı.','075deca4-2769-59ea-ace4-039eed00ca23','cc00000a-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Toplantı')),
+  ('ee00000b-0000-4000-8000-000000000000','Yıl ortası kongre katılımı','idea','medium',null,null,null,null,3,'Hangi kongreye gidileceği henüz konuşulmadı.','075deca4-2769-59ea-ace4-039eed00ca23','cc00000b-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Konferans')),
+  ('ee00000c-0000-4000-8000-000000000000','Mekan keşfi: kış kampı','planning','low','8bb5cdb7-eabe-444b-bce5-350d58d623e8',null,null,null,5,'Üç aday mekan var, ziyaret tarihi bekleniyor.','075deca4-2769-59ea-ace4-039eed00ca23','cc00000c-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Saha ziyareti')),
+  ('ee00000d-0000-4000-8000-000000000000','Kalite denetim eğitimi','idea','high','4f5c8d98-3962-5a7d-b38f-c4a7b023d676',null,null,null,18,'Yeni denetim formu için tarih seçilmedi.','075deca4-2769-59ea-ace4-039eed00ca23','cc00000d-0000-4000-8000-000000000000',(select id from nodes where parent_id = (select id from nodes where key = 'event_types') and name = 'Eğitim'));
+
+-- Katilimcilar (rol: serbest metin, en fazla 60 karakter).
+insert into event_participants (event_id,user_id,role) values
+  ('ee000001-0000-4000-8000-000000000000','4f5c8d98-3962-5a7d-b38f-c4a7b023d676','Lider'),
+  ('ee000001-0000-4000-8000-000000000000','075deca4-2769-59ea-ace4-039eed00ca23',null),
+  ('ee000002-0000-4000-8000-000000000000','f1b9e26d-3b3f-40db-a500-f25a3bd05c2c','Eğitmen'),
+  ('ee000002-0000-4000-8000-000000000000','7a995bfb-9114-538d-b999-14fa104f12a6',null),
+  ('ee000003-0000-4000-8000-000000000000','84f19ab9-1788-4761-9181-2ac9f0b7a436',null),
+  ('ee000004-0000-4000-8000-000000000000','075deca4-2769-59ea-ace4-039eed00ca23',null),
+  ('ee000004-0000-4000-8000-000000000000','8bb5cdb7-eabe-444b-bce5-350d58d623e8',null),
+  ('ee000005-0000-4000-8000-000000000000','8bb5cdb7-eabe-444b-bce5-350d58d623e8','Organizatör'),
+  ('ee000005-0000-4000-8000-000000000000','6a39d915-1ee4-44d2-b14b-323d87a5828e',null),
+  ('ee000006-0000-4000-8000-000000000000','4f5c8d98-3962-5a7d-b38f-c4a7b023d676','Sorumlu'),
+  ('ee000006-0000-4000-8000-000000000000','075deca4-2769-59ea-ace4-039eed00ca23',null),
+  ('ee000006-0000-4000-8000-000000000000','7a995bfb-9114-538d-b999-14fa104f12a6',null),
+  ('ee000007-0000-4000-8000-000000000000','075deca4-2769-59ea-ace4-039eed00ca23','Sorumlu'),
+  ('ee000007-0000-4000-8000-000000000000','84f19ab9-1788-4761-9181-2ac9f0b7a436',null),
+  ('ee000008-0000-4000-8000-000000000000','f1b9e26d-3b3f-40db-a500-f25a3bd05c2c','Sorumlu'),
+  ('ee000008-0000-4000-8000-000000000000','6a39d915-1ee4-44d2-b14b-323d87a5828e',null),
+  ('ee000009-0000-4000-8000-000000000000','6a39d915-1ee4-44d2-b14b-323d87a5828e','Sorumlu'),
+  ('ee00000a-0000-4000-8000-000000000000','84f19ab9-1788-4761-9181-2ac9f0b7a436','Sorumlu'),
+  ('ee00000a-0000-4000-8000-000000000000','4f5c8d98-3962-5a7d-b38f-c4a7b023d676',null),
+  ('ee00000c-0000-4000-8000-000000000000','8bb5cdb7-eabe-444b-bce5-350d58d623e8','Sorumlu');
+
+-- Ekipler (etkinlik birden fazla ekibi ilgilendirebilir).
+insert into event_teams (event_id,team_id) values
+  ('ee000001-0000-4000-8000-000000000000','b7d5cc5f-ef59-594b-a67a-6a356fd372f3'),
+  ('ee000002-0000-4000-8000-000000000000','d615f71d-4e38-5eb1-b9ec-fa10341c9d16'),
+  ('ee000003-0000-4000-8000-000000000000','fc8b1cd5-7c9f-53c6-a2cc-978a9bec79a5'),
+  ('ee000004-0000-4000-8000-000000000000','2ebfe4f2-d0cc-5e82-9579-059601fe9275'),
+  ('ee000005-0000-4000-8000-000000000000','2ebfe4f2-d0cc-5e82-9579-059601fe9275'),
+  ('ee000006-0000-4000-8000-000000000000','fc8b1cd5-7c9f-53c6-a2cc-978a9bec79a5'),
+  ('ee000006-0000-4000-8000-000000000000','b7d5cc5f-ef59-594b-a67a-6a356fd372f3'),
+  ('ee000007-0000-4000-8000-000000000000','fc8b1cd5-7c9f-53c6-a2cc-978a9bec79a5'),
+  ('ee000007-0000-4000-8000-000000000000','5aaca90a-6a2c-5366-8b7d-4af9b8039dc2'),
+  ('ee000008-0000-4000-8000-000000000000','5aaca90a-6a2c-5366-8b7d-4af9b8039dc2'),
+  ('ee00000a-0000-4000-8000-000000000000','b7d5cc5f-ef59-594b-a67a-6a356fd372f3'),
+  ('ee00000c-0000-4000-8000-000000000000','2ebfe4f2-d0cc-5e82-9579-059601fe9275'),
+  ('ee00000d-0000-4000-8000-000000000000','5aaca90a-6a2c-5366-8b7d-4af9b8039dc2');
+
+-- Hazirlik adimlari: offset_days etkinlik tarihine gore (gun farki), due_date mutlak.
+insert into event_checkpoints (event_id,label,offset_days,due_date,done_at,position) values
+  ('ee000006-0000-4000-8000-000000000000','Konuşmacılar kesinleşti',-21,null,now() - interval '5 day',0),
+  ('ee000006-0000-4000-8000-000000000000','OTF gönderildi',-7,null,null,1),
+  ('ee000006-0000-4000-8000-000000000000','Katılımcı listesi',null,current_date + 2,null,2),
+  ('ee000007-0000-4000-8000-000000000000','Malzeme hazır',-7,null,null,0),
+  ('ee000008-0000-4000-8000-000000000000','Ziyaret onayı',null,current_date + 20,null,0);
 
 commit;

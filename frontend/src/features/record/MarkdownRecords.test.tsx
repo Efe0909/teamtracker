@@ -13,7 +13,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const records: RecordSummary[] = [{ id: "record-1", title: "Bütçe incelemesi", kind: "task", status: "open", priority: "medium",
   unit_id: "unit", pillar_id: null, team_id: null, owner_id: null, due_date: null, created_at: "2026-10-01T12:00:00Z",
-  updated_at: "2026-10-01T12:00:00Z", open_actions: 0, action_overdue: false, messages: 0, event_id: null }];
+  updated_at: "2026-10-01T12:00:00Z", open_actions: 0, action_overdue: false, messages: 0 }];
 
 function setup(child: ReactNode, data = records) {
   const fetchMock = vi.fn(async (_url: string) => ({ ok: true, status: 200, json: async () => data }));

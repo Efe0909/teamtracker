@@ -6,7 +6,7 @@ import { ApiError, errorText } from "../../api/client";
 import { MarkdownField, MarkdownText } from "../../ui/MarkdownField";
 import { Icon } from "../../ui/icons";
 import { Button, cx, ui } from "../../ui/ui";
-import { QualityNote } from "./QualityNote";
+import { CharCount, QualityNote } from "./QualityNote";
 import s from "./record.module.css";
 
 const QUALITY_LABEL: Record<string, string> = { specific: "somut iş veya sonuç", context: "ekip için yeterli bağlam" };
@@ -91,7 +91,7 @@ export function InlineDescription({ value, canEdit, bypassQuality, save }: {
           </div>
         </div>
       )}
-      <small className={ui.fieldHint}>{len}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+      <CharCount text={v} min={30} />
       {!bypassQuality && <QualityNote />}
       <div className={ui.dact}>
         <Button onClick={() => setEditing(false)}>Vazgeç</Button>

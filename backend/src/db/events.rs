@@ -2,13 +2,13 @@
 
 use chrono::{DateTime, NaiveDate, NaiveTime, Utc};
 use uuid::Uuid;
-use crate::models::enums::{EventStatus, MaterialType, Priority, RecordKind, WidgetType};
+use crate::models::enums::{EventStatus, MaterialType, Priority, WidgetType};
 
 /// Liste ve ayrinti AYNI satiri dondurur. `record_ids` = kayit widget'larinin
-/// kayitlari (ikiz HARIC: ikiz widget olamaz).
+/// kayitlari.
 macro_rules! event_cols {
     () => {
-        "e.id, e.record_id, e.title, e.kind_id, e.status, e.priority, e.owner_id, e.date,
+        "e.id, e.chat_id, e.title, e.kind_id, e.status, e.priority, e.owner_id, e.date,
          to_char(e.start_time, 'HH24:MI') as start_time, e.location_id, e.place, e.attendees, e.description,
          e.created_by, e.created_at, e.updated_at,
          coalesce((select array_agg(w.record_id order by w.position) from event_widgets w
@@ -19,7 +19,8 @@ macro_rules! event_cols {
 #[derive(sqlx::FromRow)]
 pub(crate) struct EventRow {
     pub(crate) id: Uuid,
-    pub(crate) record_id: Uuid,
+    /// Etkinligin kendi sohbeti (arsiv + yazisma, goc 026).
+    pub(crate) chat_id: Uuid,
     pub(crate) title: String,
     pub(crate) kind_id: Uuid,
     pub(crate) status: EventStatus,
@@ -159,24 +160,15 @@ pub(crate) async fn list_event_materials(ex: impl sqlx::PgExecutor<'_>, id: Uuid
         .bind(id).fetch_all(ex).await
 }
 
-pub(crate) async fn insert_record(
-    ex: impl sqlx::PgExecutor<'_>, unit: Uuid, chat: Uuid, kind: RecordKind, title: &str, priority: Priority, by: Uuid,
-) -> Result<Uuid, sqlx::Error> {
-    sqlx::query_scalar(
-        "insert into records (unit_id, chat_id, kind, title, priority, owner_id, created_by)
-         values ($1, $2, $3, $4, $5, $6, $6) returning id")
-        .bind(unit).bind(chat).bind(kind).bind(title).bind(priority).bind(by).fetch_one(ex).await
-}
-
 #[expect(clippy::too_many_arguments)]
 pub(crate) async fn insert_event(
-    ex: impl sqlx::PgExecutor<'_>, record: Uuid, title: &str, kind: Uuid, status: EventStatus, priority: Priority,
+    ex: impl sqlx::PgExecutor<'_>, chat: Uuid, title: &str, kind: Uuid, status: EventStatus, priority: Priority,
     by: Uuid, date: Option<NaiveDate>, description: Option<&str>,
 ) -> Result<Uuid, sqlx::Error> {
     sqlx::query_scalar(
-        "insert into events (record_id, title, kind_id, status, priority, owner_id, date, created_by, description)
+        "insert into events (chat_id, title, kind_id, status, priority, owner_id, date, created_by, description)
          values ($1, $2, $3, $4, $5, $6, $7, $6, $8) returning id")
-        .bind(record).bind(title).bind(kind).bind(status).bind(priority).bind(by).bind(date).bind(description).fetch_one(ex).await
+        .bind(chat).bind(title).bind(kind).bind(status).bind(priority).bind(by).bind(date).bind(description).fetch_one(ex).await
 }
 
 pub(crate) async fn insert_participant(ex: impl sqlx::PgExecutor<'_>, id: Uuid, user: Uuid) -> Result<(), sqlx::Error> {
@@ -204,11 +196,6 @@ pub(crate) async fn set_title(ex: impl sqlx::PgExecutor<'_>, id: Uuid, title: &s
     Ok(())
 }
 
-pub(crate) async fn set_record_title(ex: impl sqlx::PgExecutor<'_>, id: Uuid, title: &str) -> Result<(), sqlx::Error> {
-    sqlx::query("update records set title = $2 where id = $1").bind(id).bind(title).execute(ex).await?;
-    Ok(())
-}
-
 pub(crate) async fn set_status(ex: impl sqlx::PgExecutor<'_>, id: Uuid, status: EventStatus) -> Result<(), sqlx::Error> {
     sqlx::query("update events set status = $2, updated_at = now() where id = $1").bind(id).bind(status).execute(ex).await?;
     Ok(())
@@ -219,18 +206,8 @@ pub(crate) async fn set_priority(ex: impl sqlx::PgExecutor<'_>, id: Uuid, priori
     Ok(())
 }
 
-pub(crate) async fn set_record_priority(ex: impl sqlx::PgExecutor<'_>, id: Uuid, priority: Priority) -> Result<(), sqlx::Error> {
-    sqlx::query("update records set priority = $2 where id = $1").bind(id).bind(priority).execute(ex).await?;
-    Ok(())
-}
-
 pub(crate) async fn set_owner(ex: impl sqlx::PgExecutor<'_>, id: Uuid, owner: Option<Uuid>) -> Result<(), sqlx::Error> {
     sqlx::query("update events set owner_id = $2, updated_at = now() where id = $1").bind(id).bind(owner).execute(ex).await?;
-    Ok(())
-}
-
-pub(crate) async fn set_record_owner(ex: impl sqlx::PgExecutor<'_>, id: Uuid, owner: Option<Uuid>) -> Result<(), sqlx::Error> {
-    sqlx::query("update records set owner_id = $2 where id = $1").bind(id).bind(owner).execute(ex).await?;
     Ok(())
 }
 
@@ -291,6 +268,25 @@ pub(crate) async fn delete_participant(ex: impl sqlx::PgExecutor<'_>, id: Uuid, 
     sqlx::query("delete from event_participants where event_id = $1 and user_id = $2")
         .bind(id).bind(user).execute(ex).await?;
     Ok(())
+}
+
+/// Katilimci mi (etkinligi duzenleme yetkisi, sohbete yazma).
+pub(crate) async fn is_participant(ex: impl sqlx::PgExecutor<'_>, id: Uuid, user: Uuid) -> Result<bool, sqlx::Error> {
+    let member: Option<i32> = sqlx::query_scalar(
+        "select 1 from event_participants where event_id = $1 and user_id = $2")
+        .bind(id).bind(user).fetch_optional(ex).await?;
+    Ok(member.is_some())
+}
+
+/// KALICI silme: bagli satirlar FK cascade ile, sohbet `events_chat_gc` ile gider.
+pub(crate) async fn delete_event(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query("delete from events where id = $1").bind(id).execute(ex).await?;
+    Ok(())
+}
+
+/// Sohbetin sahibi etkinlik mi.
+pub(crate) async fn find_event_by_chat(ex: impl sqlx::PgExecutor<'_>, chat: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
+    sqlx::query_scalar("select id from events where chat_id = $1").bind(chat).fetch_optional(ex).await
 }
 
 pub(crate) async fn insert_team(ex: impl sqlx::PgExecutor<'_>, id: Uuid, team: Uuid) -> Result<(), sqlx::Error> {

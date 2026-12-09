@@ -239,7 +239,7 @@ Kurallar:
 - Eylem yetkisi kart yetkisinden türer: kartı düzenleyebilen eylem açar/kapar;
   atanan kişi kendi eylemini her durumda güncelleyebilir (katılımcı sayılır).
 - `beklemede` durumu bilerek yok: bekleyen iş kartın durumudur, eylemin değil.
-- Görev tablosundaki "Açık eylemim" hızlı filtresi ve mobil `/eylemler` bu
+- Görev tablosundaki "Görevlerim" hazır görünümü (`person=me`: sahibi ya da açık eylemi bende) ve mobil `/eylemler` bu
   tablodan okur; `items.due_date` kayıt-seviyesi son tarih olarak kalır.
 
 ---

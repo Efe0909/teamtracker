@@ -487,8 +487,9 @@ Web Push, `vapid` anahtarı yoksa kapalıdır; uygulama içi liste yine çalış
 ## 12. Kayıt, eylem, etkinlik: hangi tablo ne taşır
 
 Kayıt (`records`) bir iştir; eylemler (`actions`) ona bağlı alt işlerdir.
-Etkinlik (`events`) planlama nesnesidir ve her etkinliğin bir **ikiz kaydı**
-(`events.record_id`) vardır: sohbet, arşiv ve eylemler oradadır.
+Etkinlik (`events`) planlama nesnesidir. Eskiden her etkinliğin bir ikiz kaydı
+vardı; göç 026 ile kalktı: sohbet ve arşiv etkinliğin kendisine aittir
+(`events.chat_id`, `teams.chat_id` gibi).
 
 ```mermaid
 flowchart LR
@@ -533,7 +534,7 @@ flowchart LR
         E --> EO
     end
 
-    E -. "ikiz kayıt (record_id)" .-> R
+    E -- "kendi sohbeti (chat_id)" --> CH
 ```
 
 Durum kümeleri (kodda, `models/enums.rs`):

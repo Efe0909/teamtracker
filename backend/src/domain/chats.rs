@@ -58,9 +58,12 @@ pub(crate) struct Feed {
 pub(crate) struct InboxChat {
     chat_id: Uuid,
     title: String,
-    kind: String, // "team" | "record"
+    kind: String, // "team" | "record" | "event"
     record_id: Option<Uuid>,
     team_id: Option<Uuid>,
+    event_id: Option<Uuid>,
+    /// "task" | "issue" (yalniz kayit sohbetinde): listede renk icin.
+    record_kind: Option<String>,
     can_post: bool,
     last_message: Option<String>,
     last_actor_id: Option<Uuid>,
@@ -73,6 +76,7 @@ pub(crate) async fn inbox(st: &AppState, me: &User) -> Result<Vec<InboxChat>> {
     // Okunmamis bilgisi yok: notifications_seen_at sohbet okuma zamani degil.
     let rows = db::list_inbox(&st.pool, me.id).await?.into_iter().map(|r| InboxChat {
         chat_id: r.chat_id, title: r.title, kind: r.kind, record_id: r.record_id, team_id: r.team_id,
+        event_id: r.event_id, record_kind: r.record_kind,
         can_post: r.can_post, last_message: r.last_message, last_actor_id: r.last_actor_id, updated_at: r.updated_at,
     }).collect();
 
@@ -177,9 +181,15 @@ pub(crate) async fn post(st: &AppState, me: &User, chat: Uuid, b: NewMessage) ->
             scope::can_edit_record(&st.pool, me, &rec, &st.tree).await?
         }
         None => {
-            // Takim duvari: uyeler ve admin. Uyelik BURADAN degismez.
-            let member = db::find_member(&st.pool, chat, me.id).await?;
-            me.is_admin || member.is_some()
+            if let Some(eid) = crate::db::events::find_event_by_chat(&st.pool, chat).await? {
+                // Etkinlik sohbeti: etkinligi duzenleyebilen yazar (events::can_edit_event).
+                let ev = crate::domain::events::load(&st.pool, eid).await?;
+                crate::domain::events::can_edit_event(st, me, &ev).await?
+            } else {
+                // Takim duvari: uyeler ve admin. Uyelik BURADAN degismez.
+                let member = db::find_member(&st.pool, chat, me.id).await?;
+                me.is_admin || member.is_some()
+            }
         }
     };
     if !allowed {

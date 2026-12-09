@@ -48,7 +48,8 @@ pub(crate) async fn delete_orphan_chats(ex: impl sqlx::PgExecutor<'_>) -> Result
         "delete from chats c
           where c.created_at < now() - interval '1 day'
             and not exists (select 1 from records r where r.chat_id = c.id)
-            and not exists (select 1 from teams t where t.chat_id = c.id)")
+            and not exists (select 1 from teams t where t.chat_id = c.id)
+            and not exists (select 1 from events e where e.chat_id = c.id)")
         .execute(ex).await?.rows_affected())
 }
 

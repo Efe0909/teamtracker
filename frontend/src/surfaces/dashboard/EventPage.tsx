@@ -11,11 +11,13 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { eventOps, useEvent, useEventWrite, useRecord, useRecords } from "../../api/hooks";
 import type { CheckpointAction, EventDetail, EventStatus, Uuid } from "../../api/types";
+import { ChatDock, useDockOpen } from "../../features/chat/ChatDock";
 import { NodeListPicker } from "../../features/nodes/NodePicker";
+import { DeleteButton } from "../../features/record/DeleteButton";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
-import { BallLine } from "../../features/record/parts";
 import { InlineDescription } from "../../features/record/InlineDescription";
-import { QualityNote } from "../../features/record/QualityNote";
+import { CharCount, QualityNote } from "../../features/record/QualityNote";
+import { useAdvanced } from "../../lib/uiMode";
 import r from "../../features/record/record.module.css";
 import { ago, formatDay, isDone, parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
@@ -31,6 +33,7 @@ import {
   PriorityTag, Status, Tag, TeamName, ui, useToast, Who,
 } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, nodeName, placeLabel, WIDGET, WIDGET_TYPES } from "./eventModel";
 import { Otf } from "./Otf";
@@ -65,11 +68,16 @@ export function EventPage({ id }: { id: string }) {
 }
 
 function EventView({ e }: { e: EventDetail }) {
+  const side = useSidePanel();
   const L = useLookup();
+  const adv = useAdvanced();
   const { run } = useRun();
   // Kayit secilmemis kayit widget'i sunucuya GITMEZ (record_id sart); kayit
   // secilince/olusunca eklenir, gecici yuva duser.
   const [pending, setPending] = useState<string[]>([]);
+  // "Kisiye yaz": sohbet kutusuna hazir anma (Chat `prefill`).
+  const [mention, setMention] = useState<string | undefined>(undefined);
+  const [chatOpen, setChatOpen] = useDockOpen("event");
   // Sablon widget'lari etkinlik acilirken gelir; eklemek/kaldirmak scope ister.
   // Kayit widget'i serbest (etkinligi duzenleyebilen herkes).
   const canStructure = L.can("manage_event_widgets");
@@ -79,8 +87,7 @@ function EventView({ e }: { e: EventDetail }) {
     run(eventOps.addWidget(e.id, "record", rid), () => {
       if (temp !== undefined) setPending((p) => p.filter((x) => x !== temp));
     });
-  // Etkinligin kendi kaydi da "bagli" sayilir: widget olarak eklenemez.
-  const linked = new Set([...e.widgets.flatMap((w) => (w.record_id === null ? [] : [w.record_id])), e.record_id]);
+  const linked = new Set(e.widgets.flatMap((w) => (w.record_id === null ? [] : [w.record_id])));
   const count = e.widgets.length + pending.length;
   // Fatura formundan "Listede yok" ile gelindi (spec/81 D-6): satin alimlar vurgulu, donus seridi.
   const here = useLocation();
@@ -90,14 +97,19 @@ function EventView({ e }: { e: EventDetail }) {
   return (
     <div className={s.recordPage}>
       <nav className={s.crumb} aria-label="Konum">
-        <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
-        <Icon name="chevron" size={13} />
-        <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { tab: "pool" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
-        <Icon name="chevron" size={13} />
-        <b>{e.title}</b>
+        {/* Basit kip (spec/18): konum yolu yok; cubukta yalniz yan panel dugmesi kalir. */}
+        {adv && <>
+          <Link href={href({ name: "events", query: {} })}>Etkinlikler</Link>
+          <Icon name="chevron" size={13} />
+          <Link href={href({ name: "events", query: { kind: e.kind_id, ...(e.date === null ? { undated: "1" } : {}) } })}>{nodeName(L.meta.nodes, e.kind_id)}</Link>
+          <Icon name="chevron" size={13} />
+          <b>{e.title}</b>
+        </>}
+        <SideToggle panel={side} />
       </nav>
-      <div className={s.recordBody}>
-        <div className={s.recordMain}>
+      <div className={s.recordBody} {...side.props}>
+        <SideEdge panel={side} />
+        <div className={cx(s.recordMain, s.withDock)}>
           <div className={s.recordInner}>
             {ret !== null && (
               <p className={s.returnStrip} role="status">
@@ -107,10 +119,8 @@ function EventView({ e }: { e: EventDetail }) {
             )}
             <Requests e={e} />
             <Head e={e} />
-            {/* Kayit sayfasiyla ayni blok: ozellikler + "top kimde" (ikiz kaydin eylemlerinden). */}
             <div className={s.fieldsBlock}>
               <Props e={e} />
-              <TwinBall recordId={e.record_id} />
             </div>
             <section className={r.section} aria-labelledby="widgets-h">
               <div className={r.secHead}>
@@ -169,29 +179,24 @@ function EventView({ e }: { e: EventDetail }) {
         </div>
         <aside className={cx(s.recordSide, s.evSide)} aria-label="Etkinlik özeti">
           <Timeline e={e} />
-          <People e={e} />
-          <Teams e={e} onCreated={(rid) => link(rid)} />
+          <Members e={e}>
+            <People e={e} onTalk={(m) => { setMention(m); setChatOpen(true); }} />
+            <Teams e={e} onCreated={(rid) => link(rid)} />
+          </Members>
         </aside>
       </div>
+      {/* Etkinlik sohbeti: sag altta kucuk hap; tiklaninca kart olarak acilir. */}
+      <ChatDock chatId={e.chat_id} open={chatOpen} setOpen={setChatOpen} canPost={e.can_edit}
+        lockedText="Bu etkinlikte yazma yetkin yok." empty="Henüz mesaj yok. İlk mesajı sen yaz." prefill={mention}
+        onExpand={() => navigate(href({ name: "chats", id: e.chat_id }))}
+        pillExtra={
+          <span className={r.stack}>
+            {e.participants.slice(0, 3).map((p) => (
+              <span key={p.user_id} className={r.stackItem}><Avatar user={L.user(p.user_id)} size={22} /></span>
+            ))}
+          </span>
+        } />
     </div>
-  );
-}
-
-// --- etkinlik | kayit anahtari ------------------------------------------------------
-
-/** Etkinlik sayfasi ile etkinligin kendi kaydi (sohbet + arsiv) arasinda gecis
- *  (spec/73 §3a). TEK baglanti: neresine basilsa obur yuze gider; hangi yuzde
- *  olundugunu dolu parca gosterir. Iki sayfada da baslik satirinin EN SAGINDA,
- *  yeri gidip gelirken kaymaz. */
-export function EventSwitch({ eventId, recordId, at }: { eventId: string; recordId: Uuid; at: "event" | "record" }) {
-  const label = at === "event" ? "Etkinliğin kaydına geç (sohbet ve arşiv)" : "Etkinlik sayfasına geç";
-  return (
-    <Link href={at === "event" ? href({ name: "record", id: recordId }) : href({ name: "event", id: eventId })}
-      className={cx(ui.seg, s.evSwitch)} title={label}>
-      <span className={ui.segBtn} data-on={at === "event"}><Icon name="calendar" size={15} /></span>
-      <span className={ui.segBtn} data-on={at === "record"}><Icon name="chat" size={15} /></span>
-      <span className="visually-hidden">{label}</span>
-    </Link>
   );
 }
 
@@ -219,7 +224,9 @@ function Head({ e }: { e: EventDetail }) {
       <div className={r.titleRow}>
         <h1 className={r.title}>{e.title}</h1>
         {e.can_edit && <IconButton icon="edit" label="Başlığı düzenle" onClick={() => setEditTitle(true)} />}
-        <EventSwitch eventId={e.id} recordId={e.record_id} at="event" />
+        <DeleteButton kind="events" id={e.id} title={e.title}
+          consequence="Kişileri, adımları, widget'ları, OTF'yi ve sohbeti de silinir; bağlı görevler ve satın alım kalemleri kalır."
+          onDeleted={() => navigate(href({ name: "events", query: {} }))} />
       </div>
       <div className={r.byline}>
         <Tag tone={EVENT_STATUS[e.status].tone}>{EVENT_STATUS[e.status].label}</Tag>
@@ -264,7 +271,7 @@ function TitleEdit({ e, onClose }: { e: EventDetail; onClose: () => void }) {
       >
         <input className={ui.input} aria-labelledby="dlg-title" value={v} onChange={(ev) => setV(ev.target.value)}
           maxLength={200} required autoFocus />
-        <small className={ui.fieldHint}>{Array.from(v.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={v} min={5} />
         {!bypassQuality && <QualityNote />}
         <div className={ui.dact}>
           <Button onClick={onClose}>Vazgeç</Button>
@@ -339,10 +346,13 @@ function Props({ e }: { e: EventDetail }) {
   const muted = (t: string) => <span className={r.muted}>{t}</span>;
   const place = placeLabel(L.meta.nodes, e);
   // Kayitla AYNI anahtar: birinde katlayinca obur yuzde de katli — gecis zıplamasin.
-  const [open, setOpen] = useStored("record.props.open", true);
+  const [stored, setOpen] = useStored("record.props.open", true);
+  // Basit kip (spec/18): katlama yok, ozellikler hep acik; Tur ve Onem gizli.
+  const adv = useAdvanced();
+  const open = stored || !adv;
   return (
     <div className={r.propsPanel}>
-      <button type="button" className={r.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
+      {adv && <button type="button" className={r.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className={cx(r.caret, open && r.caretOpen)}><Icon name="chevron" size={14} /></span>
         {open ? <span>Özellikler</span> : (
           // Kayittaki CollapsibleProps ile ayni sira: durum EN SONDA (gidip gelirken kaymasin).
@@ -353,7 +363,7 @@ function Props({ e }: { e: EventDetail }) {
             <Tag tone={EVENT_STATUS[e.status].tone}>{EVENT_STATUS[e.status].label}</Tag>
           </span>
         )}
-      </button>
+      </button>}
       {open && (
         <div className={r.props}>
           <Prop icon="stOpen" label="Durum">
@@ -367,7 +377,7 @@ function Props({ e }: { e: EventDetail }) {
               }))}
               onChange={(v) => save({ field: "status", value: v })} />
           </Prop>
-          <Prop icon="tasks" label="Tür"><span className={r.propStatic}>{nodeName(L.meta.nodes, e.kind_id)}</span></Prop>
+          {adv && <Prop icon="tasks" label="Tür"><span className={r.propStatic}>{nodeName(L.meta.nodes, e.kind_id)}</span></Prop>}
           <Prop icon="calendar" label="Ne zaman">
             <DateField aria-label="Tarih" className={r.dueTrigger} value={e.date} disabled={ro} busy={busy} clearable clearLabel="Kaldır"
               onChange={(v) => save({ field: "date", value: v })}>
@@ -391,11 +401,11 @@ function Props({ e }: { e: EventDetail }) {
               </NodeListPicker>
             )}
           </Prop>
-          <Prop icon="prHigh" label="Önem">
+          {adv && <Prop icon="prHigh" label="Önem">
             <Picker look="prop" label="Önem" disabled={ro} busy={busy} value={e.priority}
               options={PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> }))}
               onChange={(v) => save({ field: "priority", value: v })} />
-          </Prop>
+          </Prop>}
           <Prop icon="user" label="Sorumlu">
             <Picker look="prop" label="Sorumlu" disabled={ro} busy={busy} value={e.owner_id}
               options={[
@@ -414,12 +424,6 @@ function Props({ e }: { e: EventDetail }) {
       )}
     </div>
   );
-}
-
-/** Etkinligin eylemleri ikiz kayitta: "top kimde" satiri oradan, kayittakiyle ayni bilesen. */
-function TwinBall({ recordId }: { recordId: Uuid }) {
-  const q = useRecord(recordId);
-  return q.data === undefined ? null : <BallLine d={q.data} />;
 }
 
 // --- widget ------------------------------------------------------------------------
@@ -509,9 +513,11 @@ function LinkedRecord({ id, onRemove }: { id: Uuid; onRemove: (() => void) | und
 
 // --- sag sutun ---------------------------------------------------------------------
 
-function SideSec({ icon, title, action, children }: { icon: IconName; title: string; action?: ReactNode; children: ReactNode }) {
+function SideSec({ icon, title, action, children, className }: {
+  icon: IconName; title: string; action?: ReactNode; children: ReactNode; className?: string;
+}) {
   return (
-    <section className={s.evSideSec}>
+    <section className={cx(s.evSideSec, className)}>
       <h2 className={s.evSideHead}>
         <Icon name={icon} size={15} /> {title}
         {action}
@@ -535,7 +541,7 @@ function Timeline({ e }: { e: EventDetail }) {
   const ask = (cid: Uuid, action: CheckpointAction) =>
     run(eventOps.requestCheckpoint(cid, action), () => toast({ text: "Onay istendi", error: false }));
   return (
-    <SideSec icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
+    <SideSec className={s.evTimeSec} icon="flag" title="Zaman çizelgesi" action={e.can_manage ? <AddCheckpoint e={e} /> : undefined}>
       {e.checkpoints.length === 0 ? <span className={r.muted}>Checkpoint yok.</span> : (
         <ol className={s.evTimeline}>
           {e.checkpoints.map((c, i) => (
@@ -650,12 +656,27 @@ function AddPerson({ e, className, children }: { e: EventDetail; className: stri
   );
 }
 
-/** Sohbet dugmesi: DM yok — ikiz kaydin sohbetine, kisinin anmasi hazir ve
- *  odak kutuda (`?mention=`, RecordPage okur). Kendine yazis yok. */
-function People({ e }: { e: EventDetail }) {
+/** Kisiler + takimlar tek tusla acilir/kapanir (varsayilan kapali): sohbet yukari cikar. */
+function Members({ e, children }: { e: EventDetail; children: ReactNode }) {
+  const [open, setOpen] = useStored("event.members", false);
+  return (
+    <section className={s.evSideSec}>
+      <button type="button" className={s.evMembersBtn} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Icon name="user" size={15} /> Kişiler ve takımlar
+        <span className={r.muted}>{e.participants.length} kişi · {e.team_ids.length} takım</span>
+        <Icon name={open ? "up" : "down"} size={14} />
+      </button>
+      {open && <div className={s.evMembersBody}>{children}</div>}
+    </section>
+  );
+}
+
+/** Sohbet dugmesi: DM yok — sayfadaki etkinlik sohbetinde kisinin anmasi hazir
+ *  (`onTalk`). Kendine yazis yok. */
+function People({ e, onTalk }: { e: EventDetail; onTalk: (mention: string) => void }) {
   const L = useLookup();
   const { run, busy } = useRun();
-  const talk = (name: string) => navigate(`${href({ name: "record", id: e.record_id })}?mention=${handle(name)}`);
+  const talk = (name: string) => onTalk(`@${handle(name)} `);
   return (
     <SideSec icon="user" title="Kişiler"
       action={e.can_edit ? <AddPerson e={e} className={ui.iconBtn}><Icon name="plus" size={16} /></AddPerson> : undefined}>

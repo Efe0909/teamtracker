@@ -6,11 +6,12 @@ import { useAddAction, useParticipant, usePin, usePatchAction, usePatchRecord } 
 import type { Action, ActionPatch, RecordDetail } from "../../api/types";
 import { ACTION_STATUS, ACTION_STATUS_ORDER, ago, formatDay, isDone } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { useStored } from "../../lib/stored";
 import { Icon } from "../../ui/icons";
 import { Avatar, Button, cx, Dialog, IconButton, KindTag, Picker, Popover, PriorityTag, Status, ui, useToast, Who } from "../../ui/ui";
 import { DueField } from "./fields";
-import { QualityNote } from "./QualityNote";
+import { CharCount, QualityNote } from "./QualityNote";
 import { InlineDescription } from "./InlineDescription";
 import { PeoplePicker } from "../../ui/PeoplePicker";
 import { MarkdownField, MarkdownText } from "../../ui/MarkdownField";
@@ -95,7 +96,7 @@ function TitleEdit({ d, onClose }: { d: RecordDetail; onClose: () => void }) {
         {/* Gorunur etiket dialog basligi; alan adini ondan alir. */}
         <input className={ui.input} aria-labelledby="dlg-title" value={v} onChange={(e) => setV(e.target.value)}
           maxLength={200} required autoFocus />
-        <small className={ui.fieldHint}>{Array.from(v.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={v} min={5} />
         {!bypassQuality && <QualityNote />}
         <div className={ui.dact}>
           <Button onClick={onClose}>Vazgeç</Button>
@@ -227,6 +228,7 @@ export function CollapsibleProps({ d, children }: { d: RecordDetail; children: R
   const r = d.record;
   const owner = L.user(r.owner_id);
   const pillar = L.pillar(r.pillar_id)?.name;
+  const adv = useAdvanced();
   return (
     <div className={s.propsPanel}>
       <button type="button" className={s.propsToggle} aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -242,8 +244,8 @@ export function CollapsibleProps({ d, children }: { d: RecordDetail; children: R
             <PriorityTag priority={r.priority} bare />
             <Who user={owner} empty="Sorumlusuz" size={18} />
             <span className={s.muted}>{r.due_date === null ? "Tarihsiz" : formatDay(r.due_date)}</span>
-            {pillar !== undefined && <span className={s.muted}>{pillar}</span>}
-            <KindTag kind={r.kind} />
+            {adv && pillar !== undefined && <span className={s.muted}>{pillar}</span>}
+            {adv && <KindTag kind={r.kind} />}
             <Status status={r.status} />
           </span>
         )}
@@ -348,9 +350,6 @@ export function ActionList({ d }: { d: RecordDetail }) {
         </span>
       </div>
       <div className={s.box}>
-        {d.actions.length === 0 && (
-          <span className={s.boxEmpty}>{ro ? "Henüz eylem yok." : "Henüz eylem yok. Kim ne yapacaksa aşağıya ekle."}</span>
-        )}
         {d.actions.length > 0 && <ul className={s.actions}>{[...open, ...done].map(row)}</ul>}
         {!ro && <AddAction d={d} />}
       </div>
@@ -359,7 +358,7 @@ export function ActionList({ d }: { d: RecordDetail }) {
           <div className={ui.field}>
             <span>Kapanış notu</span>
             <MarkdownField value={closingNote} onChange={setClosingNote} label="Kapanış notu" rows={5} />
-            <small className={ui.fieldHint}>{Array.from(closingNote.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+            <CharCount text={closingNote} min={30} />
           </div>
           {!bypassQuality && <QualityNote />}
           <div className={ui.dact}>

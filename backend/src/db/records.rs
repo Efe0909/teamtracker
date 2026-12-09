@@ -33,7 +33,6 @@ pub(crate) struct SummaryRow {
     pub open_actions: i64,
     pub action_overdue: bool,
     pub messages: i64,
-    pub event_id: Option<Uuid>,
 }
 
 #[derive(sqlx::FromRow)]
@@ -84,8 +83,7 @@ pub(crate) fn build_list(f: &Filters, me: &User, tree: &TreeIndex, pinned: bool,
                 exists(select 1 from actions a
                   where a.record_id = r.id and a.status in ('open','in_progress')
                     and a.due_date < current_date) as action_overdue,
-                (select count(*) from messages m where m.chat_id = r.chat_id) as messages,
-                (select e.id from events e where e.record_id = r.id) as event_id
+                (select count(*) from messages m where m.chat_id = r.chat_id) as messages
            from records r");
     f.push_where(&mut qb, me, tree);
     if pinned {
@@ -104,8 +102,10 @@ pub(crate) async fn get_access_mode(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> 
     sqlx::query_scalar("select access_mode from records where id = $1").bind(id).fetch_one(ex).await
 }
 
-pub(crate) async fn find_event(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<Option<Uuid>, sqlx::Error> {
-    sqlx::query_scalar("select id from events where record_id = $1").bind(id).fetch_optional(ex).await
+/// KALICI silme: bagli satirlar FK cascade ile, sohbet `records_chat_gc` ile gider.
+pub(crate) async fn delete_record(ex: impl sqlx::PgExecutor<'_>, id: Uuid) -> Result<(), sqlx::Error> {
+    sqlx::query("delete from records where id = $1").bind(id).execute(ex).await?;
+    Ok(())
 }
 
 pub(crate) async fn find_join_status(ex: impl sqlx::PgExecutor<'_>, record: Uuid, user: Uuid) -> Result<Option<String>, sqlx::Error> {
@@ -246,17 +246,6 @@ pub(crate) async fn update_field(ex: impl sqlx::PgExecutor<'_>, record: Uuid, fi
 
 pub(crate) async fn set_closing_note(ex: impl sqlx::PgExecutor<'_>, record: Uuid, note: &Option<String>) -> Result<(), sqlx::Error> {
     sqlx::query("update records set closing_note = $2 where id = $1").bind(record).bind(note).execute(ex).await?;
-    Ok(())
-}
-
-pub(crate) async fn update_event_field(ex: impl sqlx::PgExecutor<'_>, record: Uuid, field: &str, value: (Option<String>, Option<Uuid>, Option<NaiveDate>)) -> Result<(), sqlx::Error> {
-    let sql = match field {
-        "title" => "update events set title = $2, updated_at = now() where record_id = $1",
-        "priority" => "update events set priority = $2, updated_at = now() where record_id = $1",
-        "owner_id" => "update events set owner_id = $2, updated_at = now() where record_id = $1",
-        _ => return Err(sqlx::Error::Protocol("unknown event field".into())),
-    };
-    bind_field_value(sqlx::query(sql).bind(record), field, value).execute(ex).await?;
     Ok(())
 }
 

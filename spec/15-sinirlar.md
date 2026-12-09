@@ -59,8 +59,11 @@ Veri olup arayüzü olanlar (ray pinleri, push abonelikleri) Rust'ta saklanır, 
    değişmemeli.
 3. Sunum metni yok: yapılandırılmış olgular döner (`{field, from, to}`), cümleyi ön yüz kurar.
    Hata = kod + makine okunur alanlar; Türkçe ileti ön yüzde. (`TASK-221`'i çözer.)
-4. Filtre sözleşmesi sorgu dizgisi olarak sunucuda kalır (`?node=&team=&quick=`); süzme ve
-   arama SQL'de yapılır, ön yüz listeyi kendi süzmez.
+4. Filtre sözleşmesi sorgu dizgisi olarak sunucuda kalır (`?node=&team=&status=a,b&due_from=&due_to=`);
+   çok değerli alanlar virgülle gelir ve VEYA'lanır, alanlar birbiriyle VE'lenir. Süzme ve
+   arama SQL'de yapılır, ön yüz listeyi kendi süzmez. "Hazır görünümler" (Hepsi, Bu hafta,
+   Görevlerim, Geciken, Atanmamış) sunucuda gizli sorgu DEĞİL: ön yüz `taskPresets` yalnız
+   görünür çipleri doldurur. Tek istisna mobil `quick=mine`.
 5. Sözleşme **sınırda** sınanır: `check_api.sh` biçiminde, ama HTML metni yerine JSON
    alanlarını karşılaştırır. Bu testler sözleşmenin yazılı halidir.
 6. Değişiklik geriye uyumlu eklemeyle yapılır; kırıcı değişiklik yeni yol açar.

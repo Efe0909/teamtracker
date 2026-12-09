@@ -7,8 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { teamOps, useRecords, useTeam, useTeamMember, useTeams, useTeamWrite } from "../../api/hooks";
 import type { TeamRole, TeamView, Uuid } from "../../api/types";
-import { Chat } from "../../features/chat/Chat";
-import { ChatBell } from "../../features/chat/ChatBell";
+import { ChatDock, useDockOpen } from "../../features/chat/ChatDock";
 import { NodeTreePicker } from "../../features/nodes/NodePicker";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import { TEAM_COLORS } from "../../lib/colors";
@@ -17,7 +16,7 @@ import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
 import { Icon } from "../../ui/icons";
 import { MarkdownField, MarkdownText } from "../../ui/MarkdownField";
-import { Avatar, Button, Dialog, Empty, IconButton, Link, Loading, Picker, Segmented, ui, useToast, Who } from "../../ui/ui";
+import { Avatar, Button, cx, Dialog,Empty, IconButton, Link, Loading, Picker, Segmented, ui, useToast, Who } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { Banner } from "./Banner";
 import { ArrangeButton, useRowLimit, useWidgetOrder, Widget, type WidgetMove } from "./Widget";
@@ -346,6 +345,7 @@ export function RecordsWidget({ query, showTeam, move }: {
 const TEAM_WIDGETS = ["members", "nodes", "records"] as const;
 
 export function TeamPage({ id }: { id: Uuid }) {
+  const [chatOpen, setChatOpen] = useDockOpen("team");
   const L = useLookup();
   const q = useTeam(id);
   const can = useCanManageTeams();
@@ -385,8 +385,8 @@ export function TeamPage({ id }: { id: Uuid }) {
         <Icon name="chevron" size={13} />
         <b>{team.name}</b>
       </nav>
-      <div className={s.recordBody}>
-        <div className={s.recordMain}>
+      <div className={cx(s.recordBody, s.recordSolo)}>
+        <div className={cx(s.recordMain, s.withDock)}>
           <Banner team={team} can={can} />
           <div className={s.pageHead} style={{ marginBottom: 0, alignItems: "center" }}>
             <div className={s.teamHero} style={{ flex: 1, minWidth: 0 }}>
@@ -413,21 +413,17 @@ export function TeamPage({ id }: { id: Uuid }) {
             : <RecordsWidget key={w} query={{ team: id }} showTeam={false} move={W.moveOf(w)} />,
           )}
         </div>
-        <aside className={s.recordSide} aria-label="Takım duvarı">
-          <div className={s.sideHead}>
-            <Icon name="chat" size={16} /> Takım duvarı
-            <ChatBell chatId={team.chat_id} />
-          </div>
-          <div className={s.sideBody}>
-            <Chat
-              chatId={team.chat_id}
-              canPost={member || L.meta.me.is_admin}
-              lockedText="Duvara yalnız takım üyeleri yazar."
-              empty="Duvar boş. Takıma bir not bırak."
-            />
-          </div>
-        </aside>
       </div>
+      <ChatDock
+        chatId={team.chat_id}
+        title="Takım duvarı"
+        open={chatOpen}
+        setOpen={setChatOpen}
+        canPost={member || L.meta.me.is_admin}
+        lockedText="Duvara yalnız takım üyeleri yazar."
+        empty="Duvar boş. Takıma bir not bırak."
+        onExpand={() => navigate(href({ name: "chats", id: team.chat_id }))}
+      />
       <Dialog open={creating} onClose={() => setCreating(false)} title={`Yeni kayıt — ${team.name}`} wide>
         <NewRecordForm
           defaults={{ team_id: id }}

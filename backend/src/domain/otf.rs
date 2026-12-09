@@ -277,8 +277,7 @@ fn view(
     }
 }
 
-pub(crate) async fn get(st: &AppState, me: &crate::models::user::User, id: Uuid) -> Result<View> {
-    events::require_visible(st, me, id).await?;
+pub(crate) async fn get(st: &AppState, _me: &crate::models::user::User, id: Uuid) -> Result<View> {
     reply(st, id).await
 }
 
@@ -389,14 +388,13 @@ pub(crate) async fn put(st: &AppState, me: &crate::models::user::User, id: Uuid,
     reply(st, id).await
 }
 
-/// Doldurulmus .docx. Okuma etkinlik gibi: herkese acik, ikiz gizliyse uyeye (A4).
+/// Doldurulmus .docx. Okuma etkinlik gibi: herkese acik.
 pub(crate) struct DocxFile {
     pub(crate) bytes: Vec<u8>,
     pub(crate) file_name: String,
 }
 
-pub(crate) async fn docx(st: &AppState, me: &crate::models::user::User, id: Uuid) -> Result<DocxFile> {
-    events::require_visible(st, me, id).await?;
+pub(crate) async fn docx(st: &AppState, _me: &crate::models::user::User, id: Uuid) -> Result<DocxFile> {
     let ev = event_info(&st.pool, id).await?;
     // Kopyayla dolup gozden gecirilmemis form gonderilmesin.
     if load_review(&st.pool, id).await?.is_some_and(|r| r.needs_review) {

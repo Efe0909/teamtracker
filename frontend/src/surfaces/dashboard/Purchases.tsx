@@ -11,8 +11,9 @@ import type { Material, Uuid } from "../../api/types";
 import r from "../../features/record/record.module.css";
 import { ago, formatDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { Icon } from "../../ui/icons";
-import { cx, IconButton, Segmented, ui, useToast } from "../../ui/ui";
+import { Button, cx, Dialog, IconButton, Segmented, ui, useToast } from "../../ui/ui";
 import {
   BOARD_COLUMNS, columnOf, dropState, etaOf, isLate, MATERIAL_STAGE, MATERIAL_TYPE, money, priceOf, purchaseHealth,
   purchaseTotals, type PurchaseHealth,
@@ -56,6 +57,9 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
   // Öneriyi kabul edemeyene ya da kapsamı olmayana pasif öneri bile gösterilmez (spec/79 §9).
   const canSuggest = canEdit && L.can("use_generative_ai") && !(L.meta.external_off ?? []).includes("suggest");
   const [view, setView] = useState<View>("board");
+  // Bos widget tek dugmeye iner; tiklayinca pano acilir (spec/18, herkes).
+  const [expanded, setExpanded] = useState(false);
+  const adv = useAdvanced();
   const [openId, setOpenId] = useState<Uuid | null>(null);
   const [over, setOver] = useState<DropKey | null>(null);
   const dragging = useRef<Uuid | null>(null);
@@ -140,6 +144,24 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
 
   const lane = items.filter((m) => m.has_sponsor && !m.owned);
 
+  // Bos ve ekleme yetkisi yok: gosterecek de yapacak da bir sey yok.
+  if (items.length === 0 && !canEdit) return null;
+  if (items.length === 0 && !expanded) {
+    return (
+      <div className={r.card}>
+        <div className={r.cardHead}>
+          <Button size="sm" onClick={() => setExpanded(true)}><Icon name="box" size={14} /> Satın alım ekle</Button>
+          <span className={s.grow} />
+          {onRemove !== undefined && (
+            <span className={r.cardActs}>
+              <IconButton icon="trash" label="Widget'ı kaldır (veri silinmez)" onClick={onRemove} />
+            </span>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className={cx(r.card, r.cardHover)}>
       <div className={r.cardHead}>
@@ -150,12 +172,10 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
           {HEALTH[health]}
         </span>
         <span className={s.grow} />
-        <a className={cx(ui.btn, ui["z-sm"])} href={`/api/events/${eventId}/purchases.xlsx`} download
-          title="Onaylı ve teslim edilen kalemler, Excel">
-          <Icon name="download" size={14} /> Excel
-        </a>
-        <Segmented label="Görünüm" value={view} onChange={setView}
-          options={[{ value: "board", label: "Pano" }, { value: "list", label: "Liste" }]} />
+        {/* Basit kip (spec/18): Excel ve Pano/Liste anahtari yok. */}
+        {adv && <ExcelExport eventId={eventId} items={items} />}
+        {adv && <Segmented label="Görünüm" value={view} onChange={setView}
+          options={[{ value: "board", label: "Pano" }, { value: "list", label: "Liste" }]} />}
         {onRemove !== undefined && (
           <span className={r.cardActs}>
             <IconButton icon="trash" label="Widget'ı kaldır (veri silinmez)" onClick={onRemove} />
@@ -258,6 +278,31 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
 }
 
 /** Tek alan, dugmesiz: Enter ekler. Adet, oncelik ve tur detayda ayarlanir. */
+/** Excel: iki kapsam (onaylı | tümü). "Zaten var" kalemler ikisinde de yok (sunucu). */
+function ExcelExport({ eventId, items }: { eventId: Uuid; items: Material[] }) {
+  const [open, setOpen] = useState(false);
+  const wanted = items.filter((m) => !m.owned);
+  const approvedN = wanted.filter((m) => m.state === 3).length;
+  const url = `/api/events/${eventId}/purchases.xlsx`;
+  return (
+    <>
+      <Button size="sm" onClick={() => setOpen(true)}><Icon name="download" size={14} /> Excel</Button>
+      <Dialog open={open} onClose={() => setOpen(false)} title="Excel'e aktar"
+        hint="“Zaten var” işaretli kalemler hiçbir seçenekte yer almaz.">
+        <div className={ui.formStack}>
+          <a className={ui.btn} href={url} download onClick={() => setOpen(false)}>
+            Yalnız onaylı ve teslim edilenler ({approvedN})
+          </a>
+          <a className={cx(ui.btn, ui["v-primary"])} href={`${url}?all=true`} download onClick={() => setOpen(false)}>
+            Tüm kalemler ({wanted.length})
+          </a>
+          <div className={ui.dact}><Button onClick={() => setOpen(false)}>Vazgeç</Button></div>
+        </div>
+      </Dialog>
+    </>
+  );
+}
+
 function AddForm({ eventId, run, busy }: { eventId: Uuid; run: Run; busy: boolean }) {
   const [name, setName] = useState("");
   return (

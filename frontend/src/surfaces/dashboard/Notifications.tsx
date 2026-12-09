@@ -8,7 +8,8 @@ import { describe } from "../../lib/activity";
 import { ago } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { mentionsMe } from "../../lib/mentions";
-import { cx, Empty, Link, Loading, Tag, ui, Who } from "../../ui/ui";
+import { Button, cx, Empty, Link, Loading, Tag, Who } from "../../ui/ui";
+import { navigate } from "../../lib/router";
 import s from "./dashboard.module.css";
 import { href } from "./routes";
 
@@ -38,9 +39,7 @@ export function Notifications() {
           <h1>Bildirimler</h1>
           <p className={s.pageSub}>Kayıtlarında ve takımlarında olan hareketler.</p>
         </div>
-        <Link className={`${ui.btn} ${ui["z-md"]}`} href={href({ name: "profile", tab: "notifications", ret: null })}>
-          Bildirim ayarları
-        </Link>
+        <Button onClick={() => navigate(href({ name: "settings", section: "notifications" }))}>Bildirim ayarları</Button>
       </div>
       {q.error !== null ? (
         <p role="alert">Bildirimler yüklenemedi.</p>
@@ -53,7 +52,9 @@ export function Notifications() {
           <ul className={s.rows}>
             {q.data.items.map((n) => {
               const actor = L.user(n.actor_id);
-              const to = n.record_id !== null ? href({ name: "record", id: n.record_id }) : href({ name: "team", id: n.team_id ?? "" });
+              const to = n.record_id !== null ? href({ name: "record", id: n.record_id })
+                : n.event_id !== null ? href({ name: "event", id: n.event_id })
+                : href({ name: "team", id: n.team_id ?? "" });
               return (
                 <li key={n.id}>
                   <Link href={to} className={cx(s.row, fresh.current?.has(n.id) === true && s.rowUnread)}>

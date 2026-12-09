@@ -38,6 +38,7 @@ pub(crate) struct Notice {
     body: Option<String>,
     record_id: Option<Uuid>,
     team_id: Option<Uuid>,
+    event_id: Option<Uuid>,
     title: String,
     unread: bool,
 }
@@ -81,7 +82,7 @@ pub(crate) async fn list(st: &AppState, me: &User) -> Result<NoticeList> {
     }).take(60).map(|n| Notice {
         unread: n.created_at > seen, kind: n.kind, id: n.id, created_at: n.created_at, chat_id: n.chat_id,
         actor_id: n.actor_id, verb: n.verb, subject_label: n.subject_label, target_label: n.target_label,
-        body: n.body, record_id: n.record_id, team_id: n.team_id, title: n.title,
+        body: n.body, record_id: n.record_id, team_id: n.team_id, event_id: n.event_id, title: n.title,
     }).collect();
     let unread = items.iter().filter(|n| n.unread).count();
     Ok(NoticeList { items, unread })
@@ -194,14 +195,18 @@ pub async fn fanout(st: AppState, chat: Uuid, author: Uuid, body: String) {
 async fn fanout_inner(st: &AppState, chat: Uuid, author: Uuid, body: &str) -> Result<()> {
     let Some(vapid) = st.vapid.as_ref() else { return Ok(()) };
     let push_channel = Channel::Push(vapid.clone());
-    // Sohbetin sahibi ve izleyicileri: kayit ya da takim duvari.
+    // Sohbetin sahibi ve izleyicileri: kayit, etkinlik ya da takim duvari.
     let rec = db::find_record_audience(&st.pool, chat).await?;
     let (url, title, audience) = match rec {
         Some((id, title, aud)) => (format!("/record/{id}"), title, aud),
         None => {
-            let team = db::find_team_audience(&st.pool, chat).await?;
-            let Some((id, name, aud)) = team else { return Ok(()) };
-            (format!("/team/{id}"), name, aud)
+            if let Some((id, title, aud)) = db::find_event_audience(&st.pool, chat).await? {
+                (format!("/events/{id}"), title, aud)
+            } else {
+                let team = db::find_team_audience(&st.pool, chat).await?;
+                let Some((id, name, aud)) = team else { return Ok(()) };
+                (format!("/team/{id}"), name, aud)
+            }
         }
     };
     let author_name = crate::db::profile::find_user_name(&st.pool, author).await?.ok_or(sqlx::Error::RowNotFound)?;

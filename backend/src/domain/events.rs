@@ -1,11 +1,10 @@
 //! Etkinlik planlama (spec/73).
 //!
-//! Her etkinligin bir IKIZ kaydi var (`events.record_id`): sohbet, arsiv,
-//! eylemler orada. Ikiz yalniz `create`'te dogar; var olan kayit ikiz
-//! yapilamaz, sonradan degistirilemez (gocteki tetikleyici).
+//! Etkinligin IKIZ kaydi YOK (goc 026'da kalkti): sohbet etkinligin kendisine
+//! ait (`events.chat_id`, `teams.chat_id` gibi); okuma/yazma kurali `chats.rs`'te.
 //!
-//! Yetki: etkinligi, ikiz kaydini duzenleyebilen (kayit yetki yollari aynen:
-//! sorumlu, acan, katilimci, takim, dal) YA DA `manage_events` sahibi duzenler.
+//! Yetki: etkinligi sorumlusu, acani, katilimcisi YA DA `manage_events` sahibi
+//! duzenler (`can_edit_event`). Sohbete yazma da ayni kural.
 //! Checkpoint yapisi (ekle, tarih) yalniz `manage_events`. Isaretlemek ve
 //! kaldirmak ONAYLAYICIYA (etkinlik sorumlusu ya da `manage_events`); diger
 //! duzenleyen onay ISTER (`event_checkpoint_requests`). Sablon widget'i (kayit disi) `manage_event_widgets`,
@@ -25,8 +24,7 @@ use crate::{
     decision,
     error::{AppError, Result},
     models::{
-        enums::{EventStatus, MaterialType, NodeType, Priority, RecordKind, WidgetType},
-        record::Record,
+        enums::{EventStatus, MaterialType, NodeType, Priority, WidgetType},
         user::User,
     },
     refdata,
@@ -46,7 +44,8 @@ const PRICE_MAX: f64 = 9_999_999_999.99;
 #[derive(Serialize)]
 pub struct EventRow {
     id: Uuid,
-    record_id: Uuid,
+    /// Etkinligin kendi sohbeti (arsiv + yazisma).
+    chat_id: Uuid,
     title: String,
     /// Etkinlik Turleri'ndeki `option` dugumu (adi `/api/meta` nodes'tan).
     kind_id: Uuid,
@@ -67,14 +66,14 @@ pub struct EventRow {
     record_ids: Vec<Uuid>,
 }
 
-async fn load(pool: &PgPool, id: Uuid) -> Result<EventRow> {
+pub(crate) async fn load(pool: &PgPool, id: Uuid) -> Result<EventRow> {
     db_events::find_event(pool, id).await?.map(EventRow::from).ok_or(AppError::NotFound)
 }
 
 impl From<db_events::EventRow> for EventRow {
     fn from(r: db_events::EventRow) -> Self {
         Self {
-            id: r.id, record_id: r.record_id, title: r.title, kind_id: r.kind_id, status: r.status, priority: r.priority,
+            id: r.id, chat_id: r.chat_id, title: r.title, kind_id: r.kind_id, status: r.status, priority: r.priority,
             owner_id: r.owner_id, date: r.date, start_time: r.start_time, location_id: r.location_id, place: r.place,
             attendees: r.attendees, description: r.description, created_by: r.created_by, created_at: r.created_at,
             updated_at: r.updated_at, record_ids: r.record_ids,
@@ -99,7 +98,7 @@ pub struct Detail {
     widgets: Vec<Widget>,
     materials: Vec<Material>,
     /// Duzenleyebilir mi (etkinlik alanlari, kisiler, takimlar, checkpoint
-    /// isaretleme, kayit widget'lari): ikiz kaydi duzenleyebilen ya da `manage_events`.
+    /// isaretleme, kayit widget'lari, sohbete yazma): sorumlu, acan, katilimci ya da `manage_events`.
     can_edit: bool,
     /// `manage_events`: checkpoint ekle/tarih.
     can_manage: bool,
@@ -218,9 +217,8 @@ pub(crate) use context::{
 use context::decide_suggestion;
 
 async fn detail_of(st: &AppState, me: &User, event: EventRow) -> Result<Detail> {
-    let twin = records::load(&st.pool, event.record_id).await?;
     let can_manage = common::has_scope(st, me, "manage_events").await?;
-    let can_edit = can_manage || crate::db::scope::can_edit_record(&st.pool, me, &twin, &st.tree).await?;
+    let can_edit = can_edit_event(st, me, &event).await?;
     let can_approve = can_manage || event.owner_id == Some(me.id);
     let participants = db_events::list_participants(&st.pool, event.id).await?.into_iter()
         .map(|r| Participant { user_id: r.user_id, role: r.role }).collect();
@@ -246,29 +244,39 @@ async fn reply(st: &AppState, me: &User, id: Uuid) -> Result<Detail> {
 pub(crate) async fn get(
     st: &AppState, me: &User, id: Uuid,
 ) -> Result<Detail> {
-    require_visible(st, me, id).await?;
     reply(st, me, id).await
 }
 
-/// Ikiz gizliyse ve ben uye degilsem etkinlik de kapali: ikizin sohbeti gibi
-/// 403 (spec/75 A4). Ayrinti, OTF ve .docx bunu sorar.
-pub(crate) async fn require_visible(st: &AppState, me: &User, id: Uuid) -> Result<()> {
-    let ev = load(&st.pool, id).await?;
-    let twin = records::load(&st.pool, ev.record_id).await?;
-    if records::is_restricted(st, me, &twin).await? {
-        return Err(AppError::Forbidden);
+/// Etkinligi duzenleyebilir mi: `manage_events` ya da sorumlu / acan / katilimci.
+/// Sohbete yazma (`chats::post`) ve her yazma ucu bu tek kapidan gecer.
+pub(crate) async fn can_edit_event(st: &AppState, me: &User, ev: &EventRow) -> Result<bool> {
+    if ev.owner_id == Some(me.id) || ev.created_by == Some(me.id)
+        || common::has_scope(st, me, "manage_events").await? {
+        return Ok(true);
     }
-    Ok(())
+    Ok(db_events::is_participant(&st.pool, ev.id, me.id).await?)
 }
 
-/// Etkinlik + ikizi; ikizi duzenleyemeyen ve `manage_events`'i olmayan 403.
-pub(crate) async fn editable(st: &AppState, me: &User, id: Uuid) -> Result<(EventRow, Record)> {
+/// Etkinlik; duzenleyemeyen 403.
+pub(crate) async fn editable(st: &AppState, me: &User, id: Uuid) -> Result<EventRow> {
     let ev = load(&st.pool, id).await?;
-    let twin = records::load(&st.pool, ev.record_id).await?;
-    if !common::has_scope(st, me, "manage_events").await? {
-        records::require_edit(st, me, &twin).await?;
+    if !can_edit_event(st, me, &ev).await? {
+        return Err(AppError::Forbidden);
     }
-    Ok((ev, twin))
+    Ok(ev)
+}
+
+/// KALICI silme (`delete_records`; admin hepsine sahip). Katilimci, takim,
+/// checkpoint, widget, OTF ve oneri kayitlari FK cascade ile; sohbet
+/// `events_chat_gc` tetikleyicisiyle gider. Baglanan GOREV kayitlari kalir
+/// (yalniz yuva gider). Malzemeler (satin alim/maliye verisi) SILINMEZ:
+/// `event_materials` baglari gider, kalem sahipsiz kalir (KNOW-381).
+pub(crate) async fn delete(st: &AppState, me: &User, id: Uuid) -> Result<()> {
+    let ev = load(&st.pool, id).await?;
+    require_scope(st, me, "delete_records").await?;
+    db_events::delete_event(&st.pool, ev.id).await?;
+    tracing::info!("etkinlik silindi: {} ({}) - {}", ev.id, ev.title, me.id);
+    Ok(())
 }
 
 async fn require_scope(st: &AppState, me: &User, scope: &str) -> Result<()> {
@@ -314,8 +322,6 @@ pub struct NewEvent {
     title: String,
     /// Etkinlik Turleri'ndeki `option` dugumu.
     kind_id: Uuid,
-    /// Ikiz kaydin birimi.
-    unit_id: Uuid,
     #[serde(default)]
     date: Option<NaiveDate>,
     #[serde(default)]
@@ -330,11 +336,9 @@ pub struct NewEvent {
 #[derive(Serialize)]
 pub struct Created {
     id: Uuid,
-    record_id: Uuid,
 }
 
-/// Etkinlik ve ikiz kaydi TEK islemde. Uc `record_id` ALMAZ: var olan kayit
-/// ikiz yapilamaz (spec/73 §3a). Acmak, kayit acmak gibi herkese acik.
+/// Etkinlik ve kendi sohbeti TEK islemde. Acmak, kayit acmak gibi herkese acik.
 pub(crate) async fn create(
     st: &AppState, me: &User, b: NewEvent,
 ) -> Result<Created> {
@@ -349,7 +353,6 @@ pub(crate) async fn create(
         records::check_title(&title)?;
         records::check_description(description.as_deref())?;
     }
-    records::check_unit(st, b.unit_id)?;
     check_kind(st, b.kind_id)?;
     let reasons = if bypass_quality { None } else {
         decision::gate(st, me.id, decision::Kind::Entry,
@@ -362,11 +365,10 @@ pub(crate) async fn create(
 
     let mut tx = st.pool.begin().await?;
     let chat_id = crate::db::chats::insert_chat(&mut *tx).await?;
-    let record_id = db_events::insert_record(&mut *tx, b.unit_id, chat_id, RecordKind::Task, &title, priority, me.id).await?;
     records::log(&mut tx, chat_id, me.id, "created", &title, None,
         records::change(serde_json::Value::Null, me.id)).await?;
     records::log_override(&mut tx, chat_id, me.id, &title, "record", reasons).await?;
-    let id = db_events::insert_event(&mut *tx, record_id, &title, b.kind_id, status, priority, me.id, b.date, description.as_deref()).await?;
+    let id = db_events::insert_event(&mut *tx, chat_id, &title, b.kind_id, status, priority, me.id, b.date, description.as_deref()).await?;
     db_events::insert_participant(&mut *tx, id, me.id).await?;
     for (i, w) in widgets.iter().enumerate() {
         db_events::insert_template_widget(&mut *tx, id, *w, i as i16).await?;
@@ -375,7 +377,7 @@ pub(crate) async fn create(
         db_events::insert_template_checkpoint(&mut *tx, id, label, *offset, i as i16).await?;
     }
     tx.commit().await?;
-    Ok(Created { id, record_id })
+    Ok(Created { id })
 }
 
 // --- alan degisimi ---------------------------------------------------------
@@ -412,13 +414,13 @@ fn json(v: impl Serialize) -> serde_json::Value {
     serde_json::to_value(v).unwrap_or_default()
 }
 
-/// Ikizin sohbetine (arsiv) yapilandirilmis olgu: `event_changed`, alan, eski/yeni.
+/// Etkinligin sohbetine (arsiv) yapilandirilmis olgu: `event_changed`, alan, eski/yeni.
 async fn log_change(
-    tx: &mut sqlx::Transaction<'_, Postgres>, twin: &Record, me: &User,
+    tx: &mut sqlx::Transaction<'_, Postgres>, ev: &EventRow, me: &User,
     field: &str, from: serde_json::Value, to: serde_json::Value,
 ) -> Result<()> {
     if from != to {
-        records::log(tx, twin.chat_id, me.id, "event_changed", &twin.title, Some(field),
+        records::log(tx, ev.chat_id, me.id, "event_changed", &ev.title, Some(field),
             records::change(&from, &to)).await?;
     }
     Ok(())
@@ -428,7 +430,7 @@ pub(crate) async fn patch(
     st: &AppState, me: &User, id: Uuid,
     EventPatchBody { patch: p, quality_override }: EventPatchBody,
 ) -> Result<Detail> {
-    let (ev, twin) = editable(st, me, id).await?;
+    let ev = editable(st, me, id).await?;
     let bypass_quality = common::has_scope(st, me, "bypass_text_quality").await?;
     let fixed = matches!(ev.status, EventStatus::Confirmed | EventStatus::Done);
     // Bilgi yogunlugu (spec/76): yalniz DEGISEN baslik/aciklama; model islemden once.
@@ -452,17 +454,15 @@ pub(crate) async fn patch(
     };
     let mut tx = st.pool.begin().await?;
     if let Some((field, reasons)) = overridden {
-        records::log_override(&mut tx, twin.chat_id, me.id, &twin.title, field, Some(reasons)).await?;
+        records::log_override(&mut tx, ev.chat_id, me.id, &ev.title, field, Some(reasons)).await?;
     }
     match p {
         EventPatch::Title(v) => {
             let v = common::text(Some(v), TITLE_MAX, "invalid_title")?
                 .ok_or(AppError::BadRequest("invalid_title"))?;
-            // Tek ad, iki yuz: ikizin basligi AYNI islemde (spec/73 §3a).
             db_events::set_title(&mut *tx, ev.id, &v).await?;
-            db_events::set_record_title(&mut *tx, twin.id, &v).await?;
             if v != ev.title {
-                records::log(&mut tx, twin.chat_id, me.id, "field_changed", &ev.title, Some("title"),
+                records::log(&mut tx, ev.chat_id, me.id, "field_changed", &ev.title, Some("title"),
                     records::change(&ev.title, &v)).await?;
             }
         }
@@ -471,25 +471,24 @@ pub(crate) async fn patch(
                 return Err(AppError::Conflict("event_needs_date"));
             }
             db_events::set_status(&mut *tx, ev.id, v).await?;
-            log_change(&mut tx, &twin, me, "status", json(ev.status), json(v)).await?;
+            log_change(&mut tx, &ev, me, "status", json(ev.status), json(v)).await?;
         }
         EventPatch::Priority(v) => {
             db_events::set_priority(&mut *tx, ev.id, v).await?;
-            // Onem ve sorumlu iki yuzde ayni: ozet satiri ve "top kimde" ikizden okunur.
-            db_events::set_record_priority(&mut *tx, twin.id, v).await?;
-            log_change(&mut tx, &twin, me, "priority", json(ev.priority), json(v)).await?;
+            log_change(&mut tx, &ev, me, "priority", json(ev.priority), json(v)).await?;
         }
         EventPatch::OwnerId(v) => {
             records::check_user(&st.pool, v).await?;
             // Sorumlu onaylayicidir: her duzenleyen kendini atayamaz (spec/75 A2).
-            if !(records::may_set_owner(st, me, &twin, v).await?
-                || common::has_scope(st, me, "manage_events").await?)
-            {
+            // Mevcut sorumlu, sorumlusuz etkinligi kendine alan ya da `manage_events` degistirir.
+            let allowed = v == ev.owner_id || ev.owner_id == Some(me.id)
+                || (ev.owner_id.is_none() && v == Some(me.id))
+                || common::has_scope(st, me, "manage_events").await?;
+            if !allowed {
                 return Err(AppError::Denied("owner_change_denied"));
             }
             db_events::set_owner(&mut *tx, ev.id, v).await?;
-            db_events::set_record_owner(&mut *tx, twin.id, v).await?;
-            log_change(&mut tx, &twin, me, "owner_id", json(ev.owner_id), json(v)).await?;
+            log_change(&mut tx, &ev, me, "owner_id", json(ev.owner_id), json(v)).await?;
         }
         EventPatch::Date(v) => {
             if v.is_none() && fixed {
@@ -502,7 +501,7 @@ pub(crate) async fn patch(
             }
             // Tarihsiz etkinligin saati olmaz (sema check'i).
             db_events::set_date(&mut *tx, ev.id, v).await?;
-            log_change(&mut tx, &twin, me, "date", json(ev.date), json(v)).await?;
+            log_change(&mut tx, &ev, me, "date", json(ev.date), json(v)).await?;
         }
         EventPatch::StartTime(v) => {
             let t = v.as_deref().map(|s| NaiveTime::parse_from_str(s, "%H:%M"))
@@ -511,7 +510,7 @@ pub(crate) async fn patch(
                 return Err(AppError::Conflict("event_needs_date"));
             }
             db_events::set_start_time(&mut *tx, ev.id, t).await?;
-            log_change(&mut tx, &twin, me, "start_time", json(&ev.start_time),
+            log_change(&mut tx, &ev, me, "start_time", json(&ev.start_time),
                 json(t.map(|t| t.format("%H:%M").to_string()))).await?;
         }
         // Yer tek: liste yeri YA DA metin; biri yazilinca obur temizlenir.
@@ -524,20 +523,20 @@ pub(crate) async fn patch(
                 (name(ev.location_id).or(ev.place.clone()), name(v))
             };
             db_events::set_location(&mut *tx, ev.id, v).await?;
-            log_change(&mut tx, &twin, me, "place", json(from), json(to)).await?;
+            log_change(&mut tx, &ev, me, "place", json(from), json(to)).await?;
         }
         EventPatch::Place(v) => {
             let v = common::text(v, TITLE_MAX, "invalid_place")?;
             let from = ev.location_id.map(|i| common::tree(st).name(i).to_string()).or(ev.place.clone());
             db_events::set_place(&mut *tx, ev.id, v.as_deref()).await?;
-            log_change(&mut tx, &twin, me, "place", json(from), json(&v)).await?;
+            log_change(&mut tx, &ev, me, "place", json(from), json(&v)).await?;
         }
         EventPatch::Attendees(v) => {
             if v.is_some_and(|n| !(0..=100_000).contains(&n)) {
                 return Err(AppError::BadRequest("invalid_attendees"));
             }
             db_events::set_attendees(&mut *tx, ev.id, v).await?;
-            log_change(&mut tx, &twin, me, "attendees", json(ev.attendees), json(v)).await?;
+            log_change(&mut tx, &ev, me, "attendees", json(ev.attendees), json(v)).await?;
         }
         EventPatch::Description(v) => {
             let v = common::text(v, TEXT_MAX, "invalid_description")?;
@@ -545,10 +544,9 @@ pub(crate) async fn patch(
                 return Err(AppError::BadRequest("description_required"));
             }
             db_events::set_description(&mut *tx, ev.id, v.as_deref()).await?;
-            log_change(&mut tx, &twin, me, "description", json(&ev.description), json(&v)).await?;
+            log_change(&mut tx, &ev, me, "description", json(&ev.description), json(&v)).await?;
         }
     }
-    records::touch(&mut tx, twin.id).await?;
     tx.commit().await?;
     reply(st, me, ev.id).await
 }
@@ -561,21 +559,17 @@ pub struct ParticipantBody {
     role: Option<String>,
 }
 
-/// Kisi ekle ya da rolunu degistir (IDEMPOTENT). Ikizin katilimcisi da olur:
-/// sohbet bildirimleri ve duzenleme yetkisi oradan gelir.
+/// Kisi ekle ya da rolunu degistir (IDEMPOTENT). Sohbet bildirimleri ve
+/// duzenleme yetkisi katilimciliktan gelir.
 pub(crate) async fn put_participant(
     st: &AppState, me: &User,
     id: Uuid, user: Uuid, b: ParticipantBody,
 ) -> Result<Detail> {
-    let (ev, twin) = editable(st, me, id).await?;
+    let ev = editable(st, me, id).await?;
     let uid = user;
     records::check_user(&st.pool, Some(uid)).await?;
     let role = common::text(b.role, ROLE_MAX, "invalid_role")?;
-    let mut tx = st.pool.begin().await?;
-    db_events::upsert_participant(&mut *tx, ev.id, uid, role).await?;
-    crate::db::records::insert_participant(&mut *tx, twin.id, uid, me.id).await?;
-    records::touch(&mut tx, twin.id).await?;
-    tx.commit().await?;
+    db_events::upsert_participant(&st.pool, ev.id, uid, role).await?;
     reply(st, me, ev.id).await
 }
 
@@ -583,12 +577,9 @@ pub(crate) async fn remove_participant(
     st: &AppState, me: &User,
     id: Uuid, user: Uuid,
 ) -> Result<Detail> {
-    let (ev, twin) = editable(st, me, id).await?;
+    let ev = editable(st, me, id).await?;
     let uid = user;
-    let mut tx = st.pool.begin().await?;
-    db_events::delete_participant(&mut *tx, ev.id, uid).await?;
-    crate::db::records::delete_participant(&mut *tx, twin.id, uid).await?;
-    tx.commit().await?;
+    db_events::delete_participant(&st.pool, ev.id, uid).await?;
     reply(st, me, ev.id).await
 }
 
@@ -596,7 +587,7 @@ pub(crate) async fn put_team(
     st: &AppState, me: &User,
     id: Uuid, team: Uuid,
 ) -> Result<Detail> {
-    let (ev, _) = editable(st, me, id).await?;
+    let ev = editable(st, me, id).await?;
     let tid = team;
     records::check_team(&st.pool, Some(tid)).await?;
     db_events::insert_team(&st.pool, ev.id, tid).await?;
@@ -607,7 +598,7 @@ pub(crate) async fn remove_team(
     st: &AppState, me: &User,
     id: Uuid, team: Uuid,
 ) -> Result<Detail> {
-    let (ev, _) = editable(st, me, id).await?;
+    let ev = editable(st, me, id).await?;
     db_events::delete_team(&st.pool, ev.id, team).await?;
     reply(st, me, ev.id).await
 }
@@ -665,7 +656,7 @@ pub(crate) async fn patch_checkpoint(
     b: CheckpointPatch,
 ) -> Result<Detail> {
     let event = event_of(&st.pool, id).await?;
-    let (ev, _) = editable(st, me, event).await?;
+    let ev = editable(st, me, event).await?;
     let mut tx = st.pool.begin().await?;
     if let Some(done) = b.done {
         require_approver(st, me, &ev).await?;
@@ -715,13 +706,13 @@ pub struct NewRequest {
 }
 
 /// Onaylayici olmayan duzenleyen adimi dogrudan degistiremez: ister. Ayni
-/// istek ikinci kez yazilmaz ve ikizin sohbetine ikinci satir dusmez.
+/// istek ikinci kez yazilmaz ve etkinligin sohbetine ikinci satir dusmez.
 pub(crate) async fn request_checkpoint(
     st: &AppState, me: &User, id: Uuid,
     b: NewRequest,
 ) -> Result<Detail> {
     let event = event_of(&st.pool, id).await?;
-    let (ev, twin) = editable(st, me, event).await?;
+    let ev = editable(st, me, event).await?;
     let (label, done) = db_events::load_checkpoint_state(&st.pool, id).await?;
     // Zaten istenen duruma gelmis adim icin istek anlamsiz.
     if (matches!(b.action, RequestAction::Done) && done) || (matches!(b.action, RequestAction::Undone) && !done) {
@@ -730,8 +721,7 @@ pub(crate) async fn request_checkpoint(
     let mut tx = st.pool.begin().await?;
     let added = db_events::insert_checkpoint_request(&mut *tx, id, me.id, b.action.as_str()).await?;
     if added > 0 {
-        records::log(&mut tx, twin.chat_id, me.id, "checkpoint_requested", &label, Some(b.action.as_str()), None).await?;
-        records::touch(&mut tx, twin.id).await?;
+        records::log(&mut tx, ev.chat_id, me.id, "checkpoint_requested", &label, Some(b.action.as_str()), None).await?;
     }
     tx.commit().await?;
     reply(st, me, ev.id).await
@@ -743,7 +733,7 @@ pub struct Resolve {
 }
 
 /// Onaylayici istegi yanitlar: onay eylemi yapar, ret yapmaz; ikisinde de istek
-/// silinir ve ikizin sohbetine `checkpoint_approved` / `checkpoint_denied` yazilir.
+/// silinir ve etkinligin sohbetine `checkpoint_approved` / `checkpoint_denied` yazilir.
 pub(crate) async fn resolve_request(
     st: &AppState, me: &User, id: Uuid,
     b: Resolve,
@@ -752,7 +742,6 @@ pub(crate) async fn resolve_request(
     let (cid, action, event, label) = (r.checkpoint_id, r.action, r.event_id, r.label);
     let ev = load(&st.pool, event).await?;
     require_approver(st, me, &ev).await?;
-    let twin = records::load(&st.pool, ev.record_id).await?;
     let mut tx = st.pool.begin().await?;
     if b.approve {
         match action.as_str() {
@@ -764,9 +753,8 @@ pub(crate) async fn resolve_request(
     }
     // Onayda ayni adim icin ayni eylemi isteyen digerleri de karsilanmis olur.
     db_events::delete_resolved_requests(&mut *tx, id, b.approve, cid, &action).await?;
-    records::log(&mut tx, twin.chat_id, me.id,
+    records::log(&mut tx, ev.chat_id, me.id,
         if b.approve { "checkpoint_approved" } else { "checkpoint_denied" }, &label, Some(&action), None).await?;
-    records::touch(&mut tx, twin.id).await?;
     tx.commit().await?;
     reply(st, me, event).await
 }
@@ -790,10 +778,7 @@ pub(crate) async fn add_widget(
 ) -> Result<Detail> {
     match (b.kind, b.record_id) {
         (WidgetType::Record, Some(rid)) => {
-            let (ev, _) = editable(st, me, id).await?;
-            if rid == ev.record_id {
-                return Err(AppError::Conflict("own_record"));
-            }
+            editable(st, me, id).await?;
             if records::load(&st.pool, rid).await.is_err() {
                 return Err(AppError::BadRequest("unknown_record"));
             }
@@ -1246,9 +1231,10 @@ pub(crate) async fn set_purchased(
 
 // --- satin alim Excel'i (assets/satin-alimlar.xlsx) -------------------------------
 
-/// Dokumdeki kalemler: onayli (state 3) ve elde olmayan. Teslim edilenler de onaylidir, burada.
-fn purchase_rows(materials: &[Material]) -> Vec<&Material> {
-    materials.iter().filter(|m| m.state == 3 && !m.owned).collect()
+/// Dokumdeki kalemler: varsayilan onayli (state 3); `all` ise her asama. "Zaten var"
+/// kalemler HICBIR ZAMAN girmez (alinacak bir sey degil). Teslim edilenler de onaylidir.
+fn purchase_rows(materials: &[Material], all: bool) -> Vec<&Material> {
+    materials.iter().filter(|m| (all || m.state == 3) && !m.owned).collect()
 }
 
 /// Kalemin tedarikcisi: secili teklif, yoksa en dusuk fiyatli (kart kuraliyla ayni).
@@ -1299,14 +1285,15 @@ fn eta_of(m: &Material) -> Option<NaiveDate> {
 
 pub(crate) struct PurchaseFile { pub(crate) bytes: Vec<u8>, pub(crate) file_name: String }
 
-pub(crate) async fn purchases_xlsx(st: &AppState, me: &User, id: Uuid) -> Result<PurchaseFile> {
-    require_visible(st, me, id).await?;
+/// `all`: onay bekleyenler de dahil (`?all=true`).
+pub(crate) async fn purchases_xlsx(st: &AppState, me: &User, id: Uuid, all: bool) -> Result<PurchaseFile> {
     let ev = load(&st.pool, id).await?;
     let date = ev.date.map(|d| d.format("%d.%m.%Y").to_string()).unwrap_or_else(|| "tarihsiz".into());
     let title = format!("Satın alımlar — {}", ev.title);
-    let summary = format!("Etkinlik tarihi: {date} · Yalnız onaylı ve teslim edilen kalemler · dışa aktarım {}", Utc::now().format("%d.%m.%Y"));
+    let scope = if all { "Tüm kalemler (zaten var olanlar hariç)" } else { "Yalnız onaylı ve teslim edilen kalemler" };
+    let summary = format!("Etkinlik tarihi: {date} · {scope} · dışa aktarım {}", Utc::now().format("%d.%m.%Y"));
     let detail = detail_of(st, me, ev).await?;
-    let rows: Vec<purchases_xlsx::Row> = purchase_rows(&detail.materials).into_iter().map(xlsx_row).collect();
+    let rows: Vec<purchases_xlsx::Row> = purchase_rows(&detail.materials, all).into_iter().map(xlsx_row).collect();
     let bytes = purchases_xlsx::render(&title, &summary, &rows).map_err(|e| {
         tracing::error!("satin alim xlsx: {e}");
         AppError::Conflict("xlsx_template")
@@ -1411,7 +1398,9 @@ mod material_tests {
             Material { state: 2, ..mat() },
             Material { state: 3, owned: true, ..mat() },
         ];
-        assert_eq!(purchase_rows(&v).len(), 1);
+        assert_eq!(purchase_rows(&v, false).len(), 1);
+        // `all`: onay bekleyen de girer, "zaten var" yine hic girmez.
+        assert_eq!(purchase_rows(&v, true).len(), 2);
     }
 
     #[test]

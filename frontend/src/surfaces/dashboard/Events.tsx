@@ -4,60 +4,56 @@
 //
 // Veri /api/events'ten; suzme istemcide, liste kucuk.
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { ApiError, errorText } from "../../api/client";
 import { useCreateEvent, useEvents, useRecords } from "../../api/hooks";
 import type { EventSummary, IsoDate, RecordSummary, Uuid } from "../../api/types";
-import { NodeListPicker, NodeTreePicker, useNodesOf } from "../../features/nodes/NodePicker";
-import { QualityNote } from "../../features/record/QualityNote";
+import { NodeListPicker, useNodesOf } from "../../features/nodes/NodePicker";
+import { CharCount, QualityNote } from "../../features/record/QualityNote";
 import { MarkdownField } from "../../ui/MarkdownField";
-import { daysFromToday, parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
+import { parseDay, PRIORITY, PRIORITY_ORDER, toIsoDay } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { navigate } from "../../lib/router";
 import { useSort } from "../../lib/sort";
-import { useStored } from "../../lib/stored";
 import { DateField } from "../../ui/DateField";
 import { Icon } from "../../ui/icons";
 import { SortTh } from "../../ui/SortTh";
 import {
-  Button, cx, Dialog, Empty, IconButton, KindTag, Link, Loading, Picker, PriorityTag, Segmented, Status, Tag, ui, Who, type Option,
+  Button, cx, Dialog, Empty, IconButton, KindTag, Link, Loading, MultiPicker, PriorityTag, Segmented, Status, Tag, ui, Who, type Option,
 } from "../../ui/ui";
+import { SideEdge, SideToggle, useSidePanel } from "../../ui/SidePanel";
 import s from "./dashboard.module.css";
 import { EVENT_STATUS, kindTemplate, nodeName, placeLabel, WIDGET } from "./eventModel";
 import { href, type EventQuery } from "./routes";
+import { useAdvanced } from "../../lib/uiMode";
+import { activeEventPreset, EVENT_PRESETS, eventPresetQuery, SIMPLE_EVENT_PRESETS, isEventUnfiltered, matchesEventQuery, type EventPresetKey } from "./eventPresets";
+import { DueChip } from "./Tasks";
 import { ErrorScreen } from "../errors/ErrorScreen";
 
 const NO_RECORDS: RecordSummary[] = [];
 
-const TABS = [
-  { value: "past", label: "Geçmiş" },
-  { value: "planned", label: "Planlanan" },
-  { value: "pool", label: "Havuz" },
-] as const;
-type Tab = (typeof TABS)[number]["value"];
-
-function tabOf(e: EventSummary): Tab {
-  if (e.date === null) return "pool";
-  return daysFromToday(e.date) < 0 ? "past" : "planned";
-}
+const list = (v: string | undefined) => (v ?? "").split(",").filter(Boolean);
 
 export function Events({ query }: { query: EventQuery }) {
   const L = useLookup();
   const records = useRecords({}).data ?? NO_RECORDS;
   const q = useEvents();
   const [creating, setCreating] = useState(false);
+  // Adres bos acilirsa varsayilan gorunum ("Yaklasan") cipleriyle DOLDURULUR (gorevlerdeki gibi).
+  const unfiltered = isEventUnfiltered(query);
   const [search, setSearch] = useState(query.search ?? "");
-  const [rail, setRail] = useStored("events.rail", true);
-  const tab: Tab = TABS.some((t) => t.value === query.tab) ? (query.tab as Tab) : "planned";
+  const rail = useSidePanel("events", 280);
+  const adv = useAdvanced();
   const kinds = useNodesOf("event_types").filter((n) => n.node_type === "option");
-  // `kind` bir tur dugumunun id'si. Taninmayan deger (eski enum "training" vb.) yok sayilir;
-  // pasif tur gecerli: eski etkinligin kirintisi onu suzer.
-  const kindNode = L.meta.nodes.find((n) => n.id === query.kind && n.root_key === "event_types" && n.node_type === "option");
-  const kindId = kindNode?.id;
+  // `kind` tur dugumu id'lerinin listesi; pasif tur gecerli (eski etkinligin kirintisi onu suzer).
+  const kindNodes = L.meta.nodes.filter((n) => list(query.kind).includes(n.id) && n.root_key === "event_types" && n.node_type === "option");
 
   useEffect(() => {
     document.title = "Etkinlik Planlama — EkipTakip";
   }, []);
+  useEffect(() => {
+    if (unfiltered) navigate(href({ name: "events", query: eventPresetQuery("upcoming") }), { replace: true });
+  }, [unfiltered]);
   useEffect(() => {
     if ((query.search ?? "") === search) return;
     const t = window.setTimeout(() => set({ search }), 300);
@@ -67,37 +63,42 @@ export function Events({ query }: { query: EventQuery }) {
   function set(p: { [K in keyof EventQuery]?: string | undefined }) {
     const next: typeof p = { ...query, ...p };
     for (const k of Object.keys(next) as (keyof EventQuery)[]) if (next[k] === undefined || next[k] === "") delete next[k];
-    // Bos degerler silindi: kalanlar string.
-    navigate(href({ name: "events", query: next as EventQuery }), { replace: true });
+    // Tum cipler bosalirsa adres bos kalmaz (varsayilana donerdi): "Hepsi" cipleri yazilir.
+    const empty = Object.keys(next).length === 0;
+    navigate(href({ name: "events", query: empty ? eventPresetQuery("all") : (next as EventQuery) }), { replace: true });
   }
 
   if (q.data === undefined) return q.error !== null ? <ErrorScreen code="network" /> : <Loading />;
   const events = q.data;
-  const counts = { past: 0, planned: 0, pool: 0 };
-  for (const e of events) counts[tabOf(e)]++;
+  const counts = Object.fromEntries(EVENT_PRESETS.map(({ value }) => [
+    value, events.filter((e) => matchesEventQuery(e, eventPresetQuery(value), L.me.id)).length,
+  ]));
+  const preset = activeEventPreset(query);
+  const pastView = query.date_to !== undefined && query.date_from === undefined;
 
   const needle = (query.search ?? "").toLocaleLowerCase("tr");
   const rows = events
-    .filter((e) => tabOf(e) === tab)
-    .filter((e) => kindId === undefined || e.kind_id === kindId)
-    .filter((e) => query.priority === undefined || e.priority === query.priority)
-    .filter((e) => query.person === undefined || e.owner_id === (query.person === "me" ? L.me.id : query.person))
+    .filter((e) => matchesEventQuery(e, query, L.me.id))
     .filter((e) => needle === "" || `${e.title} ${placeLabel(L.meta.nodes, e) ?? ""}`.toLocaleLowerCase("tr").includes(needle))
     .sort((a, b) => {
       // Varsayilan (baslik siralamasi kapaliyken): gecmis yeniden eskiye, planlanan yakindan uzaga.
       const d = (a.date ?? "").localeCompare(b.date ?? "");
-      return tab === "past" ? -d : d;
+      return pastView ? -d : d;
     });
-  const any = kindId !== undefined || query.priority !== undefined || query.person !== undefined || needle !== "";
+  const any = preset !== "upcoming" || needle !== "";
+  // Basit kip (spec/18): Durum + tarih + arama; dolu gelen gizli cip yine gorunur.
+  const shows = (k: "kind" | "priority" | "person") => adv || list(query[k]).length > 0;
+  const presets = adv ? EVENT_PRESETS : EVENT_PRESETS.filter((p) => SIMPLE_EVENT_PRESETS.includes(p.value));
 
-  const chip = (k: "kind" | "priority" | "person", label: string, options: Option<string>[]) => {
-    const v = (k === "kind" ? kindId : query[k]) ?? "";
-    const cur = options.find((o) => o.value === v);
+  // Filtre cipi: cok secenekli (VEYA); bos = hepsi; secim varsa cip dolu (gorevlerdeki gibi).
+  const chip = (k: "kind" | "status" | "priority" | "person", label: string, options: Option<string>[]) => {
+    const vals = list(query[k]);
+    const names = vals.map((v) => options.find((o) => o.value === v)?.label ?? kindNodes.find((n) => n.id === v)?.name ?? "?");
     return (
-      <Picker look="chip" label={label} active={v !== ""} value={v}
-        options={[{ value: "", label: "Hepsi" }, ...options]} onChange={(x) => set({ [k]: x })}>
-        {v === "" ? <><Icon name="plus" size={13} /> {label}</> : <>{label}: <b>{cur?.label ?? "?"}</b></>}
-      </Picker>
+      <MultiPicker label={label} active={vals.length > 0} options={options} value={vals}
+        onChange={(v) => set({ [k]: v.join(",") })}>
+        {names.length === 0 ? <><Icon name="plus" size={13} /> {label}</> : <>{label}: <b>{names[0]}{names.length > 1 && ` +${names.length - 1}`}</b></>}
+      </MultiPicker>
     );
   };
 
@@ -109,17 +110,23 @@ export function Events({ query }: { query: EventQuery }) {
             Etkinlik Planlama<span className={s.count}>{events.length}</span>
           </h1>
         </div>
-        {!rail && <IconButton icon="calendar" label="Takvimi aç" onClick={() => setRail(true)} />}
+        <SideToggle panel={rail} label="Takvim" />
       </div>
       <Dialog open={creating} onClose={() => setCreating(false)} title="Yeni etkinlik">
         <NewEventForm onCancel={() => setCreating(false)} />
       </Dialog>
 
-      <div className={s.evLayout} data-rail={rail}>
+      <div className={s.evLayout} {...rail.props}>
+        <SideEdge panel={rail} label="Takvim" offset={12} />
         <div className={s.evMain}>
           <div className={s.toolbar}>
-            <Segmented label="Etkinlik sekmesi" options={TABS.map((t) => ({ ...t, count: counts[t.value] }))} value={tab}
-              onChange={(v) => set({ tab: v === "planned" ? undefined : v })} />
+            {/* Hazir gorunum: cipleri doldurur; cipler elle degisince hicbiri secili kalmaz. */}
+            <Segmented<EventPresetKey | ""> label="Hazır görünüm" options={presets.map((t) => ({ ...t, count: counts[t.value] ?? 0 }))} value={preset ?? ""}
+              onChange={(v) => {
+                if (v === "") return;
+                setSearch("");
+                navigate(href({ name: "events", query: eventPresetQuery(v) }), { replace: true });
+              }} />
             {/* Ana sutunda, rayin solunda — rayin ustune binmesin. */}
             <Button variant="primary" onClick={() => setCreating(true)} style={{ marginLeft: "auto" }}>
               <Icon name="plus" size={15} /> Yeni etkinlik
@@ -128,15 +135,17 @@ export function Events({ query }: { query: EventQuery }) {
 
           <div className={s.filters}>
             <Icon name="filter" size={15} />
-            {chip("kind", "Tür", [...kinds, ...(kindNode !== undefined && !kinds.includes(kindNode) ? [kindNode] : [])]
-              .map((k) => ({ value: k.id, label: k.name })))}
-            {chip("priority", "Önem", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
-            {chip("person", "Sorumlu", [
+            {chip("status", "Durum", Object.entries(EVENT_STATUS).map(([v, o]) => ({ value: v, label: o.label })))}
+            {shows("kind") && chip("kind", "Tür", [...kinds, ...kindNodes.filter((n) => !kinds.includes(n))].map((k) => ({ value: k.id, label: k.name })))}
+            {shows("priority") && chip("priority", "Önem", PRIORITY_ORDER.map((v) => ({ value: v, label: PRIORITY[v], render: <PriorityTag priority={v} bare /> })))}
+            {shows("person") && chip("person", "Sorumlu", [
               { value: "me", label: "Ben" },
               ...L.meta.users.map((u) => ({ value: u.id, label: u.name, render: <Who user={u} /> })),
             ])}
+            <EventDateChip query={query} onChange={(p) => set(p)} />
             {any && (
-              <button type="button" className={s.evClear} onClick={() => { setSearch(""); set({ kind: undefined, priority: undefined, person: undefined, search: undefined }); }}>
+              <button type="button" className={s.evClear} title="Varsayılan görünüme dön (Yaklaşan)"
+                onClick={() => { setSearch(""); navigate(href({ name: "events", query: eventPresetQuery("upcoming") }), { replace: true }); }}>
                 Temizle
               </button>
             )}
@@ -153,9 +162,26 @@ export function Events({ query }: { query: EventQuery }) {
           <TopLinked events={events} records={records} />
         </div>
 
-        {rail && <CalendarRail events={events} onClose={() => setRail(false)} />}
+        {rail.open && <CalendarRail events={events} />}
       </div>
     </div>
+  );
+}
+
+/** Tarih cipi: aralik (gorevlerdeki Son tarih cipi) ya da "Tarihsiz" (havuz). */
+function EventDateChip({ query, onChange }: { query: EventQuery; onChange: (p: { [K in keyof EventQuery]?: string | undefined }) => void }) {
+  if (query.undated === "1") {
+    return (
+      <button type="button" className={cx(ui.trigger, ui["look-chip"], ui.triggerOn)} aria-label="Tarih: tarihsiz, temizle"
+        onClick={() => onChange({ undated: undefined })}>
+        <span className={ui.triggerVal}>Tarih: <b>Tarihsiz</b></span>
+        <Icon name="x" size={14} />
+      </button>
+    );
+  }
+  return (
+    <DueChip label="Tarih" from={query.date_from ?? null} to={query.date_to ?? null}
+      onChange={(date_from, date_to) => onChange({ date_from, date_to })} />
   );
 }
 
@@ -165,6 +191,8 @@ const weekdayFmt = new Intl.DateTimeFormat("tr", { day: "numeric", month: "short
 
 function EventTable({ rows }: { rows: EventSummary[] }) {
   const L = useLookup();
+  // Basit kip (spec/18): Onem ve Katilim sutunlari yok.
+  const adv = useAdvanced();
   const sorter = useSort("events", rows, {
     title: (e) => e.title,
     date: (e) => e.date,
@@ -187,18 +215,18 @@ function EventTable({ rows }: { rows: EventSummary[] }) {
           <col />
           <col style={{ width: 112 }} />
           <col style={{ width: 112 }} />
-          <col style={{ width: 92 }} />
+          {adv && <col style={{ width: 92 }} />}
           <col style={{ width: 116 }} />
-          <col style={{ width: 64 }} />
+          {adv && <col style={{ width: 64 }} />}
         </colgroup>
         <thead>
           <tr>
             <SortTh sorter={sorter} k="title" label="Etkinlik" />
             <SortTh sorter={sorter} k="date" label="Tarih" />
             <SortTh sorter={sorter} k="status" label="Durum" />
-            <SortTh sorter={sorter} k="priority" label="Önem" />
+            {adv && <SortTh sorter={sorter} k="priority" label="Önem" />}
             <SortTh sorter={sorter} k="owner" label="Sorumlu" />
-            <SortTh sorter={sorter} k="attendees" label="Katılım" />
+            {adv && <SortTh sorter={sorter} k="attendees" label="Katılım" />}
           </tr>
         </thead>
         <tbody>
@@ -227,9 +255,9 @@ function EventTable({ rows }: { rows: EventSummary[] }) {
                 )}
               </td>
               <td><Tag tone={EVENT_STATUS[e.status].tone}>{EVENT_STATUS[e.status].label}</Tag></td>
-              <td><PriorityTag priority={e.priority} bare /></td>
+              {adv && <td><PriorityTag priority={e.priority} bare /></td>}
               <td><Who user={L.user(e.owner_id)} /></td>
-              <td className={s.evNum}>{(e.attendees ?? 0) > 0 ? e.attendees : <span className={s.dim}>—</span>}</td>
+              {adv && <td className={s.evNum}>{(e.attendees ?? 0) > 0 ? e.attendees : <span className={s.dim}>—</span>}</td>}
             </tr>
           ); })}
         </tbody>
@@ -243,20 +271,17 @@ function EventTable({ rows }: { rows: EventSummary[] }) {
 function TopLinked({ events, records }: { events: EventSummary[]; records: RecordSummary[] }) {
   const n = new Map<Uuid, number>();
   for (const e of events) for (const id of e.record_ids) n.set(id, (n.get(id) ?? 0) + 1);
-  // Ikiz kayitlar sayilmaz: etkinligin kendisi, "bagli kayit" degil (spec/73 §3a).
-  const twins = new Set(events.map((e) => e.record_id));
   const top = records
-    .filter((r) => n.has(r.id) && !twins.has(r.id))
+    .filter((r) => n.has(r.id))
     .sort((a, b) => (n.get(b.id) ?? 0) - (n.get(a.id) ?? 0))
     .slice(0, 5);
+  // Bos panel cizilmez (spec/18): yer kaplayip "yok" demenin degeri yok.
+  if (top.length === 0) return null;
   return (
     <section className={cx(s.surface, s.evLinked)}>
       <div className={s.surfaceHead}>
         <Icon name="tasks" size={15} /> En çok bağlanan kayıtlar
       </div>
-      {top.length === 0 ? (
-        <Empty title="Bağlı kayıt yok">Etkinliklere bağlanan görevler burada sıralanır.</Empty>
-      ) : (
         <ol className={s.evLinkedList}>
           {top.map((r) => (
             <li key={r.id}>
@@ -269,7 +294,6 @@ function TopLinked({ events, records }: { events: EventSummary[]; records: Recor
             </li>
           ))}
         </ol>
-      )}
     </section>
   );
 }
@@ -280,8 +304,9 @@ const monthFmt = new Intl.DateTimeFormat("tr", { month: "long", year: "numeric" 
 const monthOnlyFmt = new Intl.DateTimeFormat("tr", { month: "long" });
 const WEEKDAYS = ["Pt", "Sa", "Ça", "Pe", "Cu", "Ct", "Pz"];
 
-function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: () => void }) {
-  const L = useLookup();
+/** Ay takvimi: gunde nokta, tikla → etkinlik. Etkinlik sayfasinin rayi ve kenar cubugu widget'i paylasir.
+ *  `lead` basligin soluna konur (ray'da kapatma dugmesi). */
+export function EventMonth({ events, lead }: { events: EventSummary[]; lead?: ReactNode }) {
   const now = new Date();
   const [month, setMonth] = useState(() => new Date(now.getFullYear(), now.getMonth(), 1));
   const todayIso = toIsoDay(now);
@@ -291,12 +316,59 @@ function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: ()
 
   const y = month.getFullYear();
   const m = month.getMonth();
-  const lead = (month.getDay() + 6) % 7; // Pazartesi basli
+  const offset = (month.getDay() + 6) % 7; // Pazartesi basli
   const days = new Date(y, m + 1, 0).getDate();
   const cells: (IsoDate | null)[] = [
-    ...Array<null>(lead).fill(null),
+    ...Array<null>(offset).fill(null),
     ...Array.from({ length: days }, (_, i) => toIsoDay(new Date(y, m, i + 1))),
   ];
+
+  return (
+    <div className={s.evCal}>
+      <div className={s.evCalHead}>
+        {lead}
+        <strong>{monthFmt.format(month)}</strong>
+        <IconButton icon="back" label="Önceki ay" onClick={() => setMonth(new Date(y, m - 1, 1))} />
+        <IconButton icon="chevron" label="Sonraki ay" onClick={() => setMonth(new Date(y, m + 1, 1))} />
+      </div>
+      <div className={s.evGrid}>
+        {WEEKDAYS.map((d) => <span key={d} className={s.evWd}>{d}</span>)}
+        {cells.map((d, i) => {
+          if (d === null) return <span key={`x${i}`} />;
+          // Gunun etkinlikleri onem sirasinda: gune basmak en onemlisini acar,
+          // her nokta kendi etkinligini.
+          const list = [...(byDay.get(d) ?? [])].sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority));
+          const day = parseDay(d).getDate();
+          const top = list[0];
+          if (top === undefined) {
+            return <span key={d} className={s.evDay} data-today={d === todayIso}>{day}</span>;
+          }
+          return (
+            <span key={d} className={s.evDay} data-today={d === todayIso} data-has="true">
+              <Link href={href({ name: "event", id: top.id })} className={s.evDayLink}
+                title={list.map((e) => `${e.title} (${PRIORITY[e.priority]})`).join("\n")}>
+                {day}
+                <span className="visually-hidden">: {top.title}</span>
+              </Link>
+              <span className={s.evDots}>
+                {list.slice(0, 3).map((e) => (
+                  <Link key={e.id} href={href({ name: "event", id: e.id })} className={s.evCalDot} title={`${e.title} (${PRIORITY[e.priority]})`}>
+                    <span data-p={e.priority} />
+                    <span className="visually-hidden">{e.title}</span>
+                  </Link>
+                ))}
+              </span>
+            </span>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function CalendarRail({ events }: { events: EventSummary[] }) {
+  const L = useLookup();
+  const todayIso = toIsoDay(new Date());
 
   // Ajanda: bugunden sonraki etkinlikler, ay basliklariyla.
   const upcoming = events
@@ -310,45 +382,7 @@ function CalendarRail({ events, onClose }: { events: EventSummary[]; onClose: ()
 
   return (
     <aside className={s.evRail} aria-label="Takvim">
-      <div className={s.evCal}>
-        <div className={s.evCalHead}>
-          <IconButton icon="chevron" label="Takvimi kapat" onClick={onClose} />
-          <strong>{monthFmt.format(month)}</strong>
-          <IconButton icon="back" label="Önceki ay" onClick={() => setMonth(new Date(y, m - 1, 1))} />
-          <IconButton icon="chevron" label="Sonraki ay" onClick={() => setMonth(new Date(y, m + 1, 1))} />
-        </div>
-        <div className={s.evGrid}>
-          {WEEKDAYS.map((d) => <span key={d} className={s.evWd}>{d}</span>)}
-          {cells.map((d, i) => {
-            if (d === null) return <span key={`x${i}`} />;
-            // Gunun etkinlikleri onem sirasinda: gune basmak en onemlisini acar,
-            // her nokta kendi etkinligini.
-            const list = [...(byDay.get(d) ?? [])].sort((a, b) => PRIORITY_ORDER.indexOf(a.priority) - PRIORITY_ORDER.indexOf(b.priority));
-            const day = parseDay(d).getDate();
-            const top = list[0];
-            if (top === undefined) {
-              return <span key={d} className={s.evDay} data-today={d === todayIso}>{day}</span>;
-            }
-            return (
-              <span key={d} className={s.evDay} data-today={d === todayIso} data-has="true">
-                <Link href={href({ name: "event", id: top.id })} className={s.evDayLink}
-                  title={list.map((e) => `${e.title} (${PRIORITY[e.priority]})`).join("\n")}>
-                  {day}
-                  <span className="visually-hidden">: {top.title}</span>
-                </Link>
-                <span className={s.evDots}>
-                  {list.slice(0, 3).map((e) => (
-                    <Link key={e.id} href={href({ name: "event", id: e.id })} className={s.evCalDot} title={`${e.title} (${PRIORITY[e.priority]})`}>
-                      <span data-p={e.priority} />
-                      <span className="visually-hidden">{e.title}</span>
-                    </Link>
-                  ))}
-                </span>
-              </span>
-            );
-          })}
-        </div>
-      </div>
+      <EventMonth events={events} />
 
       <div className={s.evAgenda}>
         {groups.size === 0 && <p className={s.dim}>Yaklaşan etkinlik yok.</p>}
@@ -388,17 +422,16 @@ function NewEventForm({ onCancel }: { onCancel: () => void }) {
   // Varsayilan: ilk tur (secilmeden once de sablon gorunsun).
   const [picked, setKind] = useState<Uuid | null>(null);
   const kind = picked ?? kinds[0]?.id ?? null;
-  const [unit, setUnit] = useState<Uuid | null>(null);
   const [date, setDate] = useState("");
   const [description, setDescription] = useState("");
   const [qualityReasons, setQualityReasons] = useState<string[] | null>(null);
   const bypassQuality = L.can("bypass_text_quality");
   const tpl = kindTemplate(L.meta.nodes, kind);
-  const ready = (bypassQuality ? title.trim() !== "" && description.trim() !== "" : Array.from(title.trim()).length >= 5 && Array.from(description.trim()).length >= 30) && unit !== null && kind !== null;
+  const ready = (bypassQuality ? title.trim() !== "" && description.trim() !== "" : Array.from(title.trim()).length >= 5 && Array.from(description.trim()).length >= 30) && kind !== null;
   const submit = (quality_override = false) => {
-    if (kind === null || unit === null) return;
+    if (kind === null) return;
     create.mutate(
-      { title: title.trim(), kind_id: kind, unit_id: unit, description: description.trim(), quality_override, ...(date === "" ? {} : { date }) },
+      { title: title.trim(), kind_id: kind, description: description.trim(), quality_override, ...(date === "" ? {} : { date }) },
       {
         onSuccess: (r) => navigate(href({ name: "event", id: r.id })),
         onError: (e) => { if (e instanceof ApiError && e.code === "low_quality") setQualityReasons(e.reasons); },
@@ -408,30 +441,25 @@ function NewEventForm({ onCancel }: { onCancel: () => void }) {
   return (
     <form className={ui.formStack} onSubmit={(e) => {
       e.preventDefault();
-      if (!ready || kind === null || unit === null || create.isPending) return;
+      if (!ready || kind === null || create.isPending) return;
       submit();
     }}>
       <label className={ui.field}>
         <span>Ad</span>
         <input className={ui.input} required maxLength={200} autoFocus placeholder="Örn. DC araba atölyesi"
           value={title} onChange={(e) => setTitle(e.target.value)} />
-        <small className={ui.fieldHint}>{Array.from(title.trim()).length}{bypassQuality ? " karakter" : "/5 karakter"}</small>
+        <CharCount text={title} min={5} />
       </label>
       <div className={ui.field}>
         <span>Açıklama</span>
         <MarkdownField value={description} onChange={setDescription} label="Açıklama" rows={4}
           placeholder="Ne yapılacak, neden, kim için?" />
-        <small className={ui.fieldHint}>{Array.from(description.trim()).length}{bypassQuality ? " karakter" : "/30 karakter"}</small>
+        <CharCount text={description} min={30} />
       </div>
       {!bypassQuality && <QualityNote />}
       <div className={ui.field}>
         <span>Tür</span>
         <NodeListPicker rootKey="event_types" label="Tür" value={kind} onChange={setKind} placeholder="Tür seç" />
-      </div>
-      {/* Etkinligin kaydi ayni islemde acilir; kayit bir konuda durur (spec/73 §3a). */}
-      <div className={ui.field}>
-        <span>Konu <span className={ui.fieldHint}>— etkinliğin kaydı (sohbet + arşiv) burada açılır</span></span>
-        <NodeTreePicker rootKey="units" label="Konu" value={unit} onChange={setUnit} placeholder="Konu seç" />
       </div>
       <div className={ui.field}>
         <span>Tarih <span className={ui.fieldHint}>— boş bırakılırsa havuza düşer</span></span>

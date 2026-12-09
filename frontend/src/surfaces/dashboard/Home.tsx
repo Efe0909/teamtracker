@@ -6,61 +6,16 @@ import { useHome, useRecords } from "../../api/hooks";
 import { NewRecordForm } from "../../features/record/NewRecordForm";
 import { ago } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
+import { useAdvanced } from "../../lib/uiMode";
 import { navigate } from "../../lib/router";
 import { Icon, type IconName } from "../../ui/icons";
 import { Button, cx, Dialog, Kbd, Link, Loading, Status, Who } from "../../ui/ui";
 import s from "./dashboard.module.css";
+import { available } from "./modules";
 import { href, type Route } from "./routes";
-
-// Modul katalogu ON YUZDE: ekran metni ve rotasi burada (spec/15 kural 3).
-const READY: { slug: string; icon: IconName; name: string; desc: string; route: Route }[] = [
-  {
-    slug: "tasks",
-    icon: "tasks",
-    name: "Görev Yöneticisi",
-    desc: "Bütün kayıtlar tek tabloda: filtre, arama, özet.",
-    route: { name: "tasks", query: {} },
-  },
-  {
-    slug: "events",
-    icon: "calendar",
-    name: "Etkinlikler",
-    desc: "Toplantı, çalıştay, ziyaret: tarih, yer ve katılımcılar.",
-    route: { name: "events", query: {} },
-  },
-  {
-    slug: "teams",
-    icon: "teams",
-    name: "Takımlar",
-    desc: "Üyeler, roller, açık kayıtlar ve takım duvarı.",
-    route: { name: "teams" },
-  },
-  {
-    slug: "pillars",
-    icon: "pin",
-    name: "Pillar'lar",
-    desc: "Kesişen sorumluluk alanları: kendi takımı, sohbeti ve kayıtları.",
-    route: { name: "pillars" },
-  },
-  {
-    slug: "outcome-tree",
-    icon: "tree",
-    name: "Veri Yönetimi",
-    desc: "Yapı: düğüm ekle, adlandır, taşı, pasifleştir.",
-    route: { name: "tree" },
-  },
-];
+import { presetQuery } from "./taskPresets";
 
 const SOON = ["Pivot & Analiz", "WDS Panosu", "Takvim", "Görev Tanımları", "Ekip Arşivi", "Dosyalar"];
-
-/** Yalniz acabilene gorunur (kenar cubugu ile ayni kural); uc yine kendisi kontrol eder. */
-const ADMIN_MOD = {
-  slug: "admin",
-  icon: "lock" as const,
-  name: "Yönetim Paneli",
-  desc: "Kullanıcılar, kapsamlar, roller, dal izinleri.",
-  route: { name: "admin" } as const,
-};
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -73,11 +28,13 @@ export function Home() {
   const recent = useRecords({});
   const pinned = useRecords({ pinned: "true" });
   const [creating, setCreating] = useState(false);
+  const adv = useAdvanced();
   useEffect(() => {
     document.title = "Panolar — EkipTakip";
   }, []);
   const c = home.data?.counts;
-  const mods = L.meta.me.is_admin || L.can("manage_users") ? [...READY, ADMIN_MOD] : READY;
+  // Kenar cubugunda gizli olanlar dahil hepsi: modullere buradan da ulasilir.
+  const mods = available(L).filter((m) => m.route.name !== "home");
   const today = new Date().toLocaleDateString("tr", { weekday: "long", day: "numeric", month: "long" });
 
   const stat = (n: number, label: string, icon: IconName, q: Route, alert = false) => (
@@ -111,9 +68,9 @@ export function Home() {
         <Loading />
       ) : (
         <div className={`${s.surface} ${s.stats}`}>
-          {stat(c.my_open_actions, "Açık eylemim", "bolt", { name: "tasks", query: { quick: "my_actions" } })}
-          {stat(c.overdue_records, "Geciken kayıt", "alert", { name: "tasks", query: { quick: "overdue" } }, true)}
-          {stat(c.unassigned, "Atanmamış", "user", { name: "tasks", query: { quick: "unassigned" } })}
+          {stat(c.my_open_actions, "Açık eylemim", "bolt", { name: "tasks", query: presetQuery("mine") })}
+          {stat(c.overdue_records, "Geciken kayıt", "alert", { name: "tasks", query: presetQuery("overdue") }, true)}
+          {stat(c.unassigned, "Atanmamış", "user", { name: "tasks", query: presetQuery("unassigned") })}
           {stat(c.open_records, "Açık kayıt", "stOpen", { name: "tasks", query: {} })}
         </div>
       )}
@@ -144,7 +101,8 @@ export function Home() {
         </section>
       )}
 
-      <div className={s.homeGrid}>
+      {/* Basit kip (spec/18): modul listesi (kenar cubugunun tekrari) ve "Yakında" yok, tek sutun. */}
+      <div className={s.homeGrid} style={adv ? undefined : { gridTemplateColumns: "minmax(0, 1fr)" }}>
         <section className={s.surface} aria-labelledby="recent-h">
           <div className={s.surfaceHead}>
             <span id="recent-h">Son hareket</span>
@@ -173,20 +131,20 @@ export function Home() {
           )}
         </section>
 
-        <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
+        {adv && <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <section className={s.surface} aria-labelledby="mods-h">
             <div className={s.surfaceHead}>
               <span id="mods-h">Modüller</span>
             </div>
             <ul className={s.rows}>
               {mods.map((m) => (
-                <li key={m.slug}>
+                <li key={m.route.name}>
                   <Link href={href(m.route)} className={s.row}>
                     <span className={s.rowIcon}>
                       <Icon name={m.icon} size={15} />
                     </span>
                     <span className={s.rowMain}>
-                      <b>{m.name}</b>
+                      <b>{m.title}</b>
                       <span>{m.desc}</span>
                     </span>
                     <Icon name="chevron" size={15} />
@@ -205,7 +163,7 @@ export function Home() {
               ))}
             </ul>
           </section>
-        </div>
+        </div>}
       </div>
 
       <Dialog open={creating} onClose={() => setCreating(false)} title="Yeni kayıt" wide>

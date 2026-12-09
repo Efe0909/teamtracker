@@ -4,7 +4,7 @@
 
 import type { RecordQuery } from "../../api/hooks";
 import type { Uuid } from "../../api/types";
-import { profileHref, profileTab, safeReturn, type ProfileTab } from "../../features/profile/tabs";
+import { profileTab, safeReturn, type ProfileTab } from "../../features/profile/tabs";
 
 export type Route =
   | { name: "home" }
@@ -19,12 +19,13 @@ export type Route =
   | { name: "pillar"; id: Uuid }
   | { name: "tree" }
   | { name: "notifications" }
+  | { name: "chats"; id: Uuid | null }
   | { name: "admin" }
+  // `ret`: fatura formundan gelinince donus adresi (spec/81 D-6).
+  | { name: "settings"; section: SettingsSection; ret?: string | null }
   // Yonetim > Veri isleme ve LLM: profil ve gorev ayrintisi tam sayfa (KNOW-112).
   | { name: "llmProfile"; id: Uuid }
   | { name: "llmTask"; feature: string }
-  // Profil ve ayarlar (spec/82): bolum ve donus adresi URL'de.
-  | { name: "profile"; tab: ProfileTab; ret: string | null }
   // Maliye (spec/81 §10): bolum + (fatura/dosya) kimligi; `edit` faturayi duzeltir.
   | { name: "finance"; section: FinanceSection; id: string | null }
   | { name: "notFound" };
@@ -33,12 +34,15 @@ export type FinanceSection =
   | "home" | "invoices" | "new" | "edit" | "mine" | "claims" | "ledger" | "materials" | "wall" | "vendors"
   | "budget" | "analysis" | "recurring" | "templates";
 
+export const SETTINGS_SECTIONS = ["profile", "accounts", "notifications", "appearance", "privacy", "sidebar"] as const;
+export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
 export const QUERY_KEYS = [
-  "kind", "status", "done", "priority", "team", "person", "node", "pillar", "search", "quick",
+  "kind", "status", "priority", "team", "person", "node", "pillar", "due_from", "due_to", "search", "quick", "sort",
 ] as const satisfies readonly (keyof RecordQuery)[];
 
 /** Etkinlik listesi filtreleri — gorevlerdeki gibi URL'de (KNOW-234). */
-export const EVENT_KEYS = ["tab", "kind", "priority", "person", "search"] as const;
+export const EVENT_KEYS = ["kind", "status", "priority", "person", "date_from", "date_to", "undated", "search"] as const;
 export type EventQuery = { [K in (typeof EVENT_KEYS)[number]]?: string };
 
 function pick<K extends string>(url: URL, keys: readonly K[]): { [P in K]?: string } {
@@ -60,6 +64,10 @@ function query<K extends string>(path: string, keys: readonly K[], q: { [P in K]
   return s === "" ? path : `${path}?${s}`;
 }
 
+const PROFILE_SECTION: Record<ProfileTab, SettingsSection> = {
+  info: "profile", accounts: "accounts", notifications: "notifications", appearance: "appearance", privacy: "privacy",
+};
+
 export function parse(url: URL): Route {
   const seg = url.pathname.split("/").filter(Boolean);
   const [a, b] = seg;
@@ -75,6 +83,8 @@ export function parse(url: URL): Route {
   if (a === "pillars" && b !== undefined && seg.length === 2) return { name: "pillar", id: b };
   if (a === "outcome-tree" && seg.length === 1) return { name: "tree" };
   if (a === "notifications" && seg.length === 1) return { name: "notifications" };
+  if (a === "chats" && seg.length === 1) return { name: "chats", id: null };
+  if (a === "chats" && b !== undefined && seg.length === 2) return { name: "chats", id: b };
   if (a === "admin" && seg.length === 1) return { name: "admin" };
   if (a === "finance") {
     const f = (section: FinanceSection, id: string | null = null): Route => ({ name: "finance", section, id });
@@ -98,8 +108,15 @@ export function parse(url: URL): Route {
     if (b === "templates" && seg.length === 2) return f("templates");
     if (b === "templates" && seg[2] !== undefined && seg.length === 3) return f("templates", seg[2]);
   }
+  // Eski profil adresi (spec/82; fatura formu `?return=` ile gonderir) Ayarlar'a duser.
   if (a === "profile" && seg.length === 1) {
-    return { name: "profile", tab: profileTab(url.searchParams.get("tab")), ret: safeReturn(url.searchParams.get("return")) };
+    return { name: "settings", section: PROFILE_SECTION[profileTab(url.searchParams.get("tab"))],
+      ret: safeReturn(url.searchParams.get("return")) };
+  }
+  if (a === "settings" && seg.length === 1) return { name: "settings", section: "profile" };
+  const section = SETTINGS_SECTIONS.find((x) => x === b);
+  if (a === "settings" && section !== undefined && seg.length === 2) {
+    return { name: "settings", section, ret: safeReturn(url.searchParams.get("return")) };
   }
   const [, , c, d] = seg;
   if (a === "admin" && b === "llm" && c === "profiles" && d !== undefined && seg.length === 4) return { name: "llmProfile", id: d };
@@ -135,14 +152,16 @@ export function href(r: Route): string {
       return "/people";
     case "notifications":
       return "/notifications";
+    case "chats":
+      return r.id === null ? "/chats" : `/chats/${r.id}`;
     case "admin":
       return "/admin";
+    case "settings":
+      return r.ret ? `/settings/${r.section}?return=${encodeURIComponent(r.ret)}` : `/settings/${r.section}`;
     case "llmProfile":
       return `/admin/llm/profiles/${r.id}`;
     case "llmTask":
       return `/admin/llm/tasks/${r.feature}`;
-    case "profile":
-      return profileHref(r.tab, r.ret);
     case "finance":
       switch (r.section) {
         case "home":

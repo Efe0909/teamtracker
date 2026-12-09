@@ -55,8 +55,6 @@ pub(crate) struct RecordSummary {
     /// "geciken" sayilir (filters.rs `overdue` ile ayni tanim).
     action_overdue: bool,
     messages: i64,
-    /// Bu kayit bir etkinligin ikiziyse etkinlik (spec/73 §3a: ters yon sorgudan, saklanmaz).
-    event_id: Option<Uuid>,
 }
 
 pub(crate) async fn list(st: &AppState, me: &User, params: HashMap<String, String>) -> Result<Vec<RecordSummary>> {
@@ -72,7 +70,7 @@ pub(crate) async fn list(st: &AppState, me: &User, params: HashMap<String, Strin
         id: r.id, kind: r.kind, title: r.title, status: r.status, priority: r.priority,
         unit_id: r.unit_id, pillar_id: r.pillar_id, team_id: r.team_id, owner_id: r.owner_id,
         due_date: r.due_date, created_at: r.created_at, updated_at: r.updated_at,
-        open_actions: r.open_actions, action_overdue: r.action_overdue, messages: r.messages, event_id: r.event_id,
+        open_actions: r.open_actions, action_overdue: r.action_overdue, messages: r.messages,
     }).collect())
 }
 
@@ -88,8 +86,6 @@ pub(crate) struct Detail {
     /// Bu kisi kaydi sabitlemis mi.
     pinned: bool,
     membership: Membership,
-    /// Bu kayit bir etkinligin ikiziyse etkinlik; anahtar (Etkinlik | Kayit) buradan.
-    event_id: Option<Uuid>,
 }
 
 /// Erisim kipi ve bu kisinin kayitla iliskisi (spec: kayit erisim kipleri).
@@ -147,7 +143,6 @@ pub(crate) async fn detail_of(st: &AppState, me: &User, rec: Record) -> Result<D
     let can_edit = scope::can_edit_record(&st.pool, me, &rec, &st.tree).await?;
     let mode = db::get_access_mode(&st.pool, rec.id).await?;
     let restricted = mode == "private" && !can_edit;
-    let event_id = db::find_event(&st.pool, rec.id).await?;
     let can_decide = decider(me, &rec);
     let request = db::find_join_status(&st.pool, rec.id, me.id).await?;
     let requests: Vec<JoinRequest> = if can_decide {
@@ -163,7 +158,7 @@ pub(crate) async fn detail_of(st: &AppState, me: &User, rec: Record) -> Result<D
     if restricted {
         return Ok(Detail {
             record: rec, actions: Vec::new(), participants: Vec::new(), cards: Vec::new(),
-            access: Access { can_edit: false, can_edit_deadline: false }, pinned, membership, event_id,
+            access: Access { can_edit: false, can_edit_deadline: false }, pinned, membership,
         });
     }
     let actions = db::list_actions(&st.pool, rec.id).await?.into_iter().map(|r| ActionOut {
@@ -180,7 +175,7 @@ pub(crate) async fn detail_of(st: &AppState, me: &User, rec: Record) -> Result<D
     }
     Ok(Detail {
         record: rec, actions, participants, cards,
-        access: Access { can_edit, can_edit_deadline }, pinned, membership, event_id,
+        access: Access { can_edit, can_edit_deadline }, pinned, membership,
     })
 }
 
@@ -583,11 +578,6 @@ pub(crate) async fn patch(st: &AppState, me: &User, id: Uuid, body: RecordPatchB
         }
         log_override(&mut tx, rec.chat_id, me.id, &rec.title,
             if note.is_some() { "closing_note" } else { field }, reasons).await?;
-        // Ikizin basligi, onemi ve sorumlusu etkinlige de yazilir: iki yuz ayni
-        // (spec/73 §3a). SQL sabit; deger yine sutun tipine baglanir.
-        if matches!(field, "title" | "priority" | "owner_id") {
-            db::update_event_field(&mut *tx, rec.id, field, field_value(field, &to)?).await?;
-        }
         tx.commit().await?;
     }
     let rec = load(&st.pool, rec.id).await?;
@@ -806,6 +796,21 @@ pub(crate) async fn unpin(st: &AppState, me: &User, id: Uuid) -> Result<Detail> 
     let rec = load(&st.pool, id).await?;
     db::delete_pin(&st.pool, me.id, rec.id).await?;
     detail_of(st, me, rec).await
+}
+
+/// KALICI silme (`delete_records`; admin hepsine sahip). Eylemler, kartlar,
+/// katilimcilar, sabitlemeler FK cascade ile gider; sohbet tetikleyiciyle
+/// (`records_chat_gc`); ekler bagsiz kalir ve supurulur (`media::sweep`).
+/// Etkinlik widget'i olarak bagli kayitta yalniz yuva gider; etkinligin
+/// `sponsor_record_id`'si bosalir. Geri donusu yok — istemci onay ister.
+pub(crate) async fn delete(st: &AppState, me: &User, id: Uuid) -> Result<()> {
+    let rec = load(&st.pool, id).await?;
+    if !common::has_scope(st, me, "delete_records").await? {
+        return Err(AppError::Forbidden);
+    }
+    db::delete_record(&st.pool, rec.id).await?;
+    tracing::info!("kayit silindi: {} ({}) - {}", rec.id, rec.title, me.id);
+    Ok(())
 }
 
 #[derive(Deserialize)]

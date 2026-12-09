@@ -4,17 +4,16 @@
 // Mobil yuze BAGLANTI YOK — bilincli ayrim (KNOW-153).
 
 import { useEffect, useRef, useState } from "react";
-import { useNotifications } from "../../api/hooks";
-import { ProfilePage, useProfileGate } from "../../features/profile/ProfilePage";
+import { useEvents, useNotifications } from "../../api/hooks";
+import { useProfileGate } from "../../features/profile/ProfilePage";
 import { RecordMarkdownProvider } from "../../features/record/MarkdownRecords";
-import type { ProfileTab } from "../../features/profile/tabs";
 import { useLookup } from "../../lib/lookup";
 import { mergeOrder, moveTo } from "../../lib/order";
 import { navigate, useLocation } from "../../lib/router";
 import { useStored } from "../../lib/stored";
-import { setTheme, useTheme, type Theme } from "../../lib/theme";
-import { Icon, type IconName } from "../../ui/icons";
-import { Avatar, cx, IconButton, Kbd, Link, Menu, MenuItem, MenuLabel, MenuRadio, MenuSep } from "../../ui/ui";
+import { UiModeProvider } from "../../lib/uiMode";
+import { Icon } from "../../ui/icons";
+import { Avatar, cx, IconButton, Kbd, Link, Menu, MenuItem, MenuSep } from "../../ui/ui";
 import { ErrorScreen } from "../errors/ErrorScreen";
 import { signOut } from "../Session";
 import { Admin } from "./Admin";
@@ -23,15 +22,18 @@ import { AdminLlmTask } from "./AdminLlmTask";
 import s from "./dashboard.module.css";
 import { DataTree } from "./DataTree";
 import { EventPage } from "./EventPage";
-import { Events } from "./Events";
+import { Events, EventMonth } from "./Events";
 import { Finance } from "./Finance";
 import { Home } from "./Home";
+import { available, MODULES, useNavPrefs, type AppModule } from "./modules";
+import { Chats } from "./Chats";
 import { Notifications } from "./Notifications";
 import { People } from "./People";
 import { Palette } from "./Palette";
 import { PillarPage, Pillars } from "./Pillars";
 import { RecordPage } from "./RecordPage";
 import { href, parse, type Route } from "./routes";
+import { Settings } from "./Settings";
 import { Tasks } from "./Tasks";
 import { TeamPage, Teams } from "./Teams";
 
@@ -43,11 +45,19 @@ export default function Dashboard() {
   const [drawer, setDrawer] = useState(false);
   const [palette, setPalette] = useState(false);
   // Masaustunde kenar cubugu daraltilir; tercih cihazda hatirlanir.
-  const [folded, setFolded] = useStored("side.folded", false);
+  const [storedFolded, setStoredFolded] = useStored("side.folded", false);
+  // Sohbetlerim genis calisma alani ister: orada kenar cubugu hep daralarak acilir
+  // (kalici tercih degismez), dugmeyle gecici acilir; cikinca tercih aynen geri gelir.
+  const inChats = route.name === "chats";
+  const [peek, setPeek] = useState(false);
+  useEffect(() => setPeek(false), [inChats]);
+  const folded = inChats ? !peek : storedFolded;
+  const setFolded = (v: boolean) => (inChats ? setPeek(!v) : setStoredFolded(v));
 
   // Gezinince cekmece kapanir.
   useEffect(() => setDrawer(false), [route.name, "id" in route ? route.id : ""]);
-  useProfileGate(route.name === "profile", goProfileInfo);
+  // Telefonsuz profil (spec/82 P6): her adres Ayarlar > Profil'e doner.
+  useProfileGate(route.name === "settings" && route.section === "profile", goProfileSettings);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -60,19 +70,20 @@ export default function Dashboard() {
   }, []);
 
   return (
+    <UiModeProvider>
     <RecordMarkdownProvider recordHref={recordHref} searchHref={recordSearchHref}>
     <div className={s.shell} data-drawer={drawer} data-folded={folded}>
       <a className={s.skip} href="#main">İçeriğe geç</a>
-      <Sidebar route={route} onSearch={() => setPalette(true)} onFold={() => setFolded(true)} />
-      {folded && (
-        <span className={s.foldOpen}>
-          <IconButton icon="chevron" label="Kenar çubuğunu aç" onClick={() => setFolded(false)} />
-        </span>
-      )}
+      <Sidebar route={route} onSearch={() => setPalette(true)} />
+      {/* Sabit yer: sol ust kose, acik ya da kapali hep ayni nokta (Claude masaustu gibi). */}
+      <span className={s.foldOpen}>
+        <IconButton icon="panelLeft" label={folded ? "Kenar çubuğunu aç" : "Kenar çubuğunu kapat"} aria-pressed={!folded}
+          onClick={() => setFolded(!folded)} />
+      </span>
       <button type="button" className={s.scrim} aria-label="Menüyü kapat" tabIndex={-1} onClick={() => setDrawer(false)} />
       <div className={s.column}>
         <header className={s.mobileBar}>
-          <IconButton icon="sliders" label="Menü" onClick={() => setDrawer(true)} />
+          <IconButton icon="panelLeft" label="Menü" onClick={() => setDrawer(true)} />
           <Brand />
           <IconButton icon="search" label="Ara" onClick={() => setPalette(true)} />
         </header>
@@ -83,11 +94,11 @@ export default function Dashboard() {
       <Palette open={palette} onOpenChange={setPalette} />
     </div>
     </RecordMarkdownProvider>
+    </UiModeProvider>
   );
 }
 
-const profileTo = (tab: ProfileTab) => href({ name: "profile", tab, ret: null });
-const goProfileInfo = () => navigate(profileTo("info"), { replace: true });
+const goProfileSettings = () => navigate(href({ name: "settings", section: "profile" }), { replace: true });
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
@@ -95,15 +106,6 @@ function Page({ route }: { route: Route }) {
       return <Home />;
     case "finance":
       return <Finance section={route.section} id={route.id} />;
-    case "profile":
-      return (
-        <div className={s.page}>
-          <div className={s.pageHead}>
-            <div className={s.pageTitle}><h1>Profil ve ayarlar</h1></div>
-          </div>
-          <ProfilePage tab={route.tab} ret={route.ret} hrefOf={profileTo} />
-        </div>
-      );
     case "tasks":
       return <Tasks query={route.query} />;
     case "record":
@@ -126,8 +128,12 @@ function Page({ route }: { route: Route }) {
       return <People />;
     case "notifications":
       return <Notifications />;
+    case "chats":
+      return <Chats active={route.id} />;
     case "admin":
       return <Admin />;
+    case "settings":
+      return <Settings section={route.section} ret={route.ret ?? null} />;
     case "llmProfile":
       return <AdminLlmProfile id={route.id} />;
     case "llmTask":
@@ -153,34 +159,10 @@ function Brand() {
   );
 }
 
-type NavItem = { route: Route; icon: IconName; label: string; match: Route["name"][] };
-
-const NAV: NavItem[] = [
-  { route: { name: "home" }, icon: "home", label: "Panolar", match: ["home"] },
-  { route: { name: "tasks", query: {} }, icon: "tasks", label: "Görevler", match: ["tasks", "record"] },
-  { route: { name: "events", query: {} }, icon: "calendar", label: "Etkinlikler", match: ["events", "event"] },
-  { route: { name: "finance", section: "home", id: null }, icon: "wallet", label: "Maliye", match: ["finance"] },
-  { route: { name: "teams" }, icon: "teams", label: "Takımlar", match: ["teams"] },
-  { route: { name: "notifications" }, icon: "bell", label: "Bildirimler", match: ["notifications"] },
-  { route: { name: "people" }, icon: "user", label: "Ekip", match: ["people"] },
-  { route: { name: "pillars" }, icon: "pin", label: "Pillar'lar", match: ["pillars"] },
-  { route: { name: "tree" }, icon: "tree", label: "Veri yönetimi", match: ["tree"] },
-];
-
-/** Yalniz admin, manage_users ya da manage_llm gorur; uc yine kendisi kontrol eder. */
-const ADMIN_NAV: NavItem = { route: { name: "admin" }, icon: "lock", label: "Yönetim", match: ["admin", "llmProfile", "llmTask"] };
-
-const THEME_OPTS: { value: Theme; label: string; icon: IconName }[] = [
-  { value: "light", label: "Açık", icon: "sun" },
-  { value: "dark", label: "Koyu", icon: "moon" },
-  { value: "system", label: "Sistem", icon: "system" },
-];
-
-function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => void; onFold: () => void }) {
+function Sidebar({ route, onSearch }: { route: Route; onSearch: () => void }) {
   const L = useLookup();
-  const theme = useTheme();
   const unread = useNotifications().data?.unread ?? 0;
-  const admin = L.can("manage_users") || L.can("manage_llm");
+  const prefs = useNavPrefs();
   const mine = new Set(L.meta.me.team_ids);
   const teams = [...L.plainTeams].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || a.name.localeCompare(b.name, "tr"));
   const [teamsOpen, setTeamsOpen] = useStored("nav.teams.open", true);
@@ -188,8 +170,12 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
 
   // Modul dugmeleri surukleyerek (ya da Alt+Yukari/Asagi) siralanir; sira cihazda hatirlanir.
   const [savedOrder, setSavedOrder] = useStored<string[]>("nav.order", []);
-  const order = mergeOrder(savedOrder, NAV.map((n) => n.route.name));
-  const navByKey = new Map<string, NavItem>(NAV.map((n) => [n.route.name, n]));
+  const mods = available(L);
+  const order = mergeOrder(savedOrder, MODULES.map((m) => m.route.name));
+  const navByKey = new Map<string, AppModule>(mods.map((m) => [m.route.name, m]));
+  // Yalniz gorunenler: Alt+Yukari/Asagi gorunmeyen komsuyla yer degistirmesin.
+  const shown = order.flatMap((k) => navByKey.get(k) ?? []).filter((m) => prefs.isShown(m));
+  const shownKeys = shown.map((m) => m.route.name);
   const [dragKey, setDragKey] = useState<string | null>(null);
   const [overKey, setOverKey] = useState<string | null>(null);
   const refocus = useRef<string | null>(null);
@@ -205,7 +191,7 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
     setOverKey(null);
   };
 
-  const item = (n: NavItem, movable = false) => {
+  const item = (n: AppModule) => {
     const on = n.match.includes(route.name);
     const key = n.route.name;
     return (
@@ -215,44 +201,40 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
         className={cx(
           s.nav,
           on && s.navOn,
-          movable && dragKey === key && s.navDrag,
-          movable && dragKey !== null && dragKey !== key && overKey === key && s.navOver,
+          dragKey === key && s.navDrag,
+          dragKey !== null && dragKey !== key && overKey === key && s.navOver,
         )}
         aria-current={on ? "page" : undefined}
-        {...(movable ? { title: "Sürükle ya da Alt+↑/↓ ile sırala" } : {})}
-        extra={
-          movable
-            ? {
-                draggable: true,
-                id: `nav-${key}`,
-                onDragStart: (e) => {
-                  e.dataTransfer.effectAllowed = "move";
-                  setDragKey(key);
-                },
-                onDragEnd: () => {
-                  setDragKey(null);
-                  setOverKey(null);
-                },
-                onDragOver: (e) => {
-                  if (dragKey === null) return;
-                  e.preventDefault();
-                  setOverKey(key);
-                },
-                onDrop: (e) => {
-                  e.preventDefault();
-                  if (dragKey !== null) drop(dragKey, key);
-                },
-                onKeyDown: (e) => {
-                  if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
-                  e.preventDefault();
-                  const to = order[order.indexOf(key) + (e.key === "ArrowUp" ? -1 : 1)];
-                  if (to === undefined) return;
-                  refocus.current = key;
-                  setSavedOrder(moveTo(order, key, to));
-                },
-              }
-            : undefined
-        }
+        title={`${n.label} · sürükle ya da Alt+↑/↓ ile sırala`}
+        extra={{
+          draggable: true,
+          id: `nav-${key}`,
+          onDragStart: (e) => {
+            e.dataTransfer.effectAllowed = "move";
+            setDragKey(key);
+          },
+          onDragEnd: () => {
+            setDragKey(null);
+            setOverKey(null);
+          },
+          onDragOver: (e) => {
+            if (dragKey === null) return;
+            e.preventDefault();
+            setOverKey(key);
+          },
+          onDrop: (e) => {
+            e.preventDefault();
+            if (dragKey !== null) drop(dragKey, key);
+          },
+          onKeyDown: (e) => {
+            if (!e.altKey || (e.key !== "ArrowUp" && e.key !== "ArrowDown")) return;
+            e.preventDefault();
+            const to = shownKeys[shownKeys.indexOf(key) + (e.key === "ArrowUp" ? -1 : 1)];
+            if (to === undefined) return;
+            refocus.current = key;
+            setSavedOrder(moveTo(order, key, to));
+          },
+        }}
       >
         <Icon name={n.icon} size={16} />
         <span>{n.label}</span>
@@ -268,9 +250,6 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
       <div className={s.sideTop}>
         <Brand />
         <span className={s.ver}>v{L.meta.version ?? __APP_VERSION__}</span>
-        <span className={s.foldBtn}>
-          <IconButton icon="back" label="Kenar çubuğunu daralt" onClick={onFold} />
-        </span>
       </div>
 
       <button type="button" className={s.searchBtn} onClick={onSearch}>
@@ -284,11 +263,17 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
 
       <div className={s.navGroup}>
         <span className={s.navHead}>Çalışma alanı</span>
-        {order.flatMap((k) => navByKey.get(k) ?? []).map((n) => item(n, true))}
-        {admin && item(ADMIN_NAV)}
+        {shown.map(item)}
       </div>
 
-      {L.pillars.length > 0 && (
+      {prefs.hasWidget("events") && (
+        <div className={s.navGroup}>
+          <span className={s.navHead}>Etkinlik takvimi</span>
+          <EventsWidget />
+        </div>
+      )}
+
+      {prefs.hasWidget("pillars") && L.pillars.length > 0 && (
         <div className={s.navGroup}>
           <span className={s.navHead}>Pillar'lar</span>
           {L.pillars.map((p) => (
@@ -306,7 +291,7 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
         </div>
       )}
 
-      {teams.length > 0 && (
+      {prefs.hasWidget("teams") && teams.length > 0 && (
         <div className={s.navGroup}>
           <button type="button" className={s.navHeadBtn} aria-expanded={teamsOpen} onClick={() => setTeamsOpen(!teamsOpen)}>
             <span>Takımlar</span>
@@ -342,15 +327,9 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
           </button>
         }
       >
-        <MenuItem icon="user" onSelect={() => navigate(profileTo("info"))}>
-          Profil ve ayarlar
+        <MenuItem icon="sliders" onSelect={() => navigate(href({ name: "settings", section: "profile" }))}>
+          Ayarlar
         </MenuItem>
-        <MenuItem icon="bell" onSelect={() => navigate(profileTo("notifications"))}>
-          Bildirim ayarları
-        </MenuItem>
-        <MenuSep />
-        <MenuLabel>Tema</MenuLabel>
-        <MenuRadio value={theme} onChange={setTheme} options={THEME_OPTS} />
         <MenuSep />
         <MenuItem icon="logout" onSelect={() => void signOut()}>
           Çıkış yap
@@ -358,4 +337,10 @@ function Sidebar({ route, onSearch, onFold }: { route: Route; onSearch: () => vo
       </Menu>
     </nav>
   );
+}
+
+/** Kenar cubugu widget'i: yalniz acikken veri ceker. */
+function EventsWidget() {
+  const events = useEvents().data ?? [];
+  return <EventMonth events={events} />;
 }

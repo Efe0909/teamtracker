@@ -24,7 +24,8 @@ const PHONE_PATTERN = "0\\d{3} \\d{3} \\d{2} \\d{2}";
 
 const MONTHS =["Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"];
 
-export function ProfileForm({ onDone }: { onDone: () => void }) {
+/** Ayarlar > Profil ve mobil profil sayfasi ayni formu kullanir. */
+export function ProfileForm({ onDone }: { onDone?: () => void }) {
   const L = useLookup();
   const me = L.me;
   const m = usePatchProfile();
@@ -69,7 +70,7 @@ export function ProfileForm({ onDone }: { onDone: () => void }) {
             avatar_id: avatar,
           },
           {
-            onSuccess: () => { toast({ text: "Profil kaydedildi", error: false }); onDone(); },
+            onSuccess: () => { toast({ text: "Profil kaydedildi", error: false }); onDone?.(); },
             onError: (x) => setErr(errorText(x)),
           },
         ), (x: unknown) => setErr(errorText(x)));

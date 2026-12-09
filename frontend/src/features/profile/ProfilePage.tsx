@@ -57,7 +57,7 @@ export function ProfilePage({ tab, ret, hrefOf }: {
         {tab === "accounts" && <BankAccounts />}
         {tab === "notifications" && <NotifySection />}
         {tab === "appearance" && <Appearance />}
-        {tab === "privacy" && <Privacy />}
+        {tab === "privacy" && <PrivacySection />}
       </section>
     </div>
   );
@@ -101,7 +101,8 @@ function Appearance() {
   );
 }
 
-function Privacy() {
+/** Mobil profil sayfasi ve masaustu Ayarlar ayni metni gosterir. */
+export function PrivacySection() {
   return (
     <div className={`${ui.formStack} ${s.prose}`}>
       <p>

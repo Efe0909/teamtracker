@@ -244,15 +244,64 @@
   display: none;
 }
 @media (min-width: 901px) {
+  /* Daraltilmis: ikon rayi. Etiketler gorunmez ama ekran okuyucuda kalir; widget gruplari dusur. */
   .shell[data-folded="true"] .side {
+    width: 56px;
+    padding: 12px 8px;
+    align-items: center;
+  }
+  /* Ust bosluk sabit acma dugmesine (foldOpen) kalir. */
+  .shell[data-folded="true"] .sideTop {
+    min-height: 36px;
+    padding: 0;
+  }
+  .shell[data-folded="true"] .sideTop > *,
+  .shell[data-folded="true"] .navGroup ~ .navGroup,
+  .shell[data-folded="true"] .navHead,
+  .shell[data-folded="true"] .keys,
+  .shell[data-folded="true"] .me > svg {
     display: none;
   }
-  .shell[data-folded="true"] .foldOpen {
+  .shell[data-folded="true"] .nav > span,
+  .shell[data-folded="true"] .searchBtn > span,
+  .shell[data-folded="true"] .meText {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .shell[data-folded="true"] .nav,
+  .shell[data-folded="true"] .searchBtn,
+  .shell[data-folded="true"] .me {
+    position: relative;
+    justify-content: center;
+    width: 40px;
+    padding-left: 0;
+    padding-right: 0;
+  }
+  .shell[data-folded="true"] .navGroup {
+    align-items: center;
+  }
+  .shell[data-folded="true"] .nav > .navBadge {
+    position: absolute;
+    top: 2px;
+    right: 2px;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .foldOpen {
     display: block;
     position: fixed;
-    top: 10px;
+    top: 8px;
     left: 10px;
-    z-index: 40;
+    z-index: 70;
+  }
+  /* sabit dugmenin altinda yer: acikken marka saga, kapaliyken icerik saga kayar */
+  .sideTop {
+    padding-left: 44px;
   }
 }
 @media (max-width: 900px) {
@@ -906,7 +955,15 @@ a.row:hover {
   flex: 1;
   min-height: 0;
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(340px, 400px);
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 400px);
+  position: relative;
+}
+.recordBody[data-side="closed"],
+.recordBody.recordSolo {
+  grid-template-columns: minmax(0, 1fr);
+}
+.recordBody[data-side="closed"] > .recordSide {
+  display: none;
 }
 .recordMain {
   padding: 28px 32px 48px;
@@ -965,10 +1022,30 @@ a.row:hover {
     overflow: visible;
     padding: 20px 16px 32px;
   }
-  .recordSide {
-    height: 75dvh;
-    border-left: 0;
-    border-top: 1px solid var(--line);
+}
+/* dar ekran: yan panel varsayilan kapali; "sheet" iken icerigin ustune acilir (SidePanel.tsx) */
+@media (max-width: 1000px) {
+  .recordBody > .recordSide,
+  .evLayout > .evRail {
+    display: none;
+  }
+  .recordBody[data-side="sheet"] > .recordSide,
+  .evLayout[data-side="sheet"] > .evRail {
+    display: flex;
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 75;
+    width: min(92vw, 440px);
+    height: auto;
+    border-left: 1px solid var(--line);
+    box-shadow: var(--sh-lg);
+    overflow: auto;
+    background: var(--panel);
+  }
+  .evLayout[data-side="sheet"] > .evRail {
+    padding: 56px 12px 16px;
   }
 }
 
@@ -1343,17 +1420,59 @@ a.row:hover {
   padding: 0;
 }
 .person {
-  padding: 14px 16px;
+  padding: 10px 16px;
+}
+/* tablo satiri: onay | kisi | rol ve kapsam | son gorulme | bildirim | duzenle */
+.personGrid {
+  display: grid;
+  grid-template-columns: 20px minmax(180px, 1.2fr) minmax(0, 2fr) 96px 120px 76px;
+  align-items: center;
+  gap: 12px;
+}
+.personCols {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--line);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--dim);
+}
+.personWho {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.personName {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.personName > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.personName .dim {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (max-width: 1000px) {
+  .personGrid {
+    grid-template-columns: 20px minmax(0, 1fr) 76px;
+  }
+  .personCols,
+  .personSeen,
+  .personNotify,
+  .personHead .chips {
+    display: none;
+  }
 }
 .adminList > .person + .person {
   border-top: 1px solid var(--line);
 }
-.personHead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-  margin-bottom: 8px;
+.personHead .chips {
+  margin: 0;
 }
 .dim {
   margin: 0;
@@ -1397,22 +1516,9 @@ a.row:hover {
   background: var(--err-bg);
 }
 .personEdit summary {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  cursor: pointer;
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  color: var(--acc-strong);
-  list-style: none;
-}
-.personEdit summary::-webkit-details-marker {
   display: none;
 }
-.personEdit[open] > summary {
-  margin-bottom: 12px;
-}
-.personEdit[open] {
+.personEdit {
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -1794,14 +1900,15 @@ a.row:hover {
 /* --- Etkinlik Planlama (Events.tsx): tablo + sag ray (takvim, ajanda) --- */
 .evLayout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 280px);
   gap: var(--s-6);
   align-items: start;
+  position: relative;
 }
-.evLayout[data-rail="false"] {
+.evLayout[data-side="closed"] {
   grid-template-columns: minmax(0, 1fr);
 }
-@media (max-width: 1100px) {
+@media (max-width: 1000px) {
   .evLayout {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2191,6 +2298,22 @@ a.evMore:hover {
 .evSide {
   overflow: auto;
 }
+/* Zaman cizelgesi uzayinca kendi icinde kayar; sohbet kalan yuksekligi alir, asagi itilmez. */
+.evTimeSec {
+  flex: 0 1 auto;
+  max-height: 38%;
+  overflow: auto;
+}
+.withDock {
+  padding-bottom: 88px;
+}
+.evChat {
+  display: flex;
+  flex-direction: column;
+  flex: 1 0 22rem;
+  min-height: 22rem;
+  border-bottom: 1px solid var(--line);
+}
 .evSideSec {
   padding: var(--s-4);
   border-bottom: 1px solid var(--line);
@@ -2205,6 +2328,32 @@ a.evMore:hover {
 }
 .evSideHead > :last-child:not(svg) {
   margin-left: auto;
+}
+.evMembersBtn {
+  display: flex;
+  align-items: center;
+  gap: var(--s-2);
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+.evMembersBtn > .muted, .evMembersBtn > span:not(svg) {
+  margin-left: auto;
+  font-weight: 400;
+}
+/* ic bolumlerin kendi kenarligi/dolgusu kalkar: tek kutu */
+.evMembersBody {
+  margin-top: var(--s-3);
+}
+.evMembersBody > .evSideSec {
+  padding: var(--s-3) 0 0;
+  border-bottom: 0;
 }
 .evSideList {
   margin: 0;
@@ -2456,4 +2605,101 @@ li[data-state="todo"] > .evStep > span:first-child {
 .returnStrip a {
   color: inherit;
   font-weight: 600;
+}
+
+/* Ayarlar > kenar cubugu: modul satiri = gorunur kutusu + (varsa) widget kutusu */
+.setList {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.setRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 16px;
+  padding: 8px 0;
+  border-top: 1px solid var(--line);
+}
+.setRow:first-child {
+  border-top: 0;
+}
+.setCheck {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: var(--fs-md);
+  cursor: pointer;
+}
+.setCheck svg {
+  color: var(--dim);
+}
+
+/* Ayarlar sayfasi: solda bolum listesi, sagda panel */
+.setLayout {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+.setNav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.setBody {
+  padding: 16px 20px 20px;
+  max-width: 600px;
+}
+.setHint {
+  margin: 0 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--dim);
+}
+@media (max-width: 720px) {
+  .setLayout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .setNav {
+    flex-direction: row;
+  }
+}
+/* Ayarlar > Gorunum: sohbet arka plani secimi */
+.wallRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2);
+}
+.wallBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--s-2);
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--line-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  font: inherit;
+  color: var(--txt);
+  cursor: pointer;
+}
+.wallBtn:hover {
+  background: var(--panel2);
+}
+.wallBtn[aria-pressed="true"] {
+  border-color: var(--acc);
+  box-shadow: 0 0 0 1px var(--acc);
+}
+.wallSwatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 1px solid var(--line-strong);
+}
+.wallSwatch[data-doodle="true"] {
+  background-image: radial-gradient(var(--line-strong) 1.5px, transparent 1.6px);
+  background-size: 7px 7px;
 }

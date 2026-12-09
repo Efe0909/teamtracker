@@ -17,6 +17,7 @@ pub(crate) struct NoticeRow {
     pub body: Option<String>,
     pub record_id: Option<Uuid>,
     pub team_id: Option<Uuid>,
+    pub event_id: Option<Uuid>,
     pub title: String,
 }
 
@@ -45,7 +46,7 @@ pub(crate) async fn get_seen_at(ex: impl sqlx::PgExecutor<'_>, user: Uuid) -> Re
 pub(crate) async fn list_notices(ex: impl sqlx::PgExecutor<'_>, user: Uuid) -> Result<Vec<NoticeRow>, sqlx::Error> {
     sqlx::query_as(
         "with mine as (
-           select r.chat_id, r.id as record_id, null::uuid as team_id, r.title
+           select r.chat_id, r.id as record_id, null::uuid as team_id, null::uuid as event_id, r.title
              from records r
             where r.owner_id = $1 or r.created_by = $1
                or exists(select 1 from record_participants p
@@ -54,11 +55,16 @@ pub(crate) async fn list_notices(ex: impl sqlx::PgExecutor<'_>, user: Uuid) -> R
                           where a.record_id = r.id and x.user_id = $1)
                or r.team_id in (select team_id from team_members where user_id = $1)
            union all
-           select t.chat_id, null, t.id, t.name
+           select e.chat_id, null, null, e.id, e.title
+             from events e
+            where e.owner_id = $1 or e.created_by = $1
+               or exists(select 1 from event_participants p where p.event_id = e.id and p.user_id = $1)
+           union all
+           select t.chat_id, null, t.id, null, t.name
              from teams t join team_members m on m.team_id = t.id and m.user_id = $1
          )
          select f.kind, f.id, f.created_at, f.chat_id, f.actor_id, f.verb, f.subject_label,
-                f.target_label, f.body, mine.record_id, mine.team_id, mine.title
+                f.target_label, f.body, mine.record_id, mine.team_id, mine.event_id, mine.title
            from chat_feed f join mine on mine.chat_id = f.chat_id
           where f.actor_id is distinct from $1
           order by f.created_at desc limit 240")
@@ -114,6 +120,16 @@ pub(crate) async fn find_record_audience(ex: impl sqlx::PgExecutor<'_>, chat: Uu
                          where a.record_id = r.id
                   union select user_id from team_members where team_id = r.team_id)
            from records r where r.chat_id = $1")
+        .bind(chat).fetch_optional(ex).await
+}
+
+pub(crate) async fn find_event_audience(ex: impl sqlx::PgExecutor<'_>, chat: Uuid) -> Result<Option<(Uuid, String, Vec<Uuid>)>, sqlx::Error> {
+    sqlx::query_as(
+        "select e.id, e.title, array(
+                  select e.owner_id where e.owner_id is not null
+                  union select e.created_by where e.created_by is not null
+                  union select user_id from event_participants where event_id = e.id)
+           from events e where e.chat_id = $1")
         .bind(chat).fetch_optional(ex).await
 }
 
