@@ -1,6 +1,6 @@
 // Bildirimler: mobildeki liste (surfaces/app/pages.tsx NotificationsPage) ile ayni
-// veri ve ayni "gordum" mantigi; masaustu satir diliyle. Ayarlar yan menudeki
-// kisi menusuyle ayni NotifySettings penceresi.
+// veri ve ayni "gordum" mantigi; masaustu satir diliyle. Ayarlar profil
+// sayfasinin Bildirimler bolumunde (spec/82 P3).
 
 import { useEffect, useRef } from "react";
 import { useMarkSeen, useNotifications } from "../../api/hooks";

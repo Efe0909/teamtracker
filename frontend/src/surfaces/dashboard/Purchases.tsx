@@ -18,7 +18,6 @@ import {
   BOARD_COLUMNS, columnOf, dropState, etaOf, isLate, MATERIAL_STAGE, MATERIAL_TYPE, money, priceOf, purchaseHealth,
   purchaseTotals, type PurchaseHealth,
 } from "./eventModel";
-import d from "./dashboard.module.css";
 import { MaterialDetail } from "./MaterialDetail";
 import { PrioMark, type Run } from "./purchaseParts";
 import s from "./purchases.module.css";
@@ -149,7 +148,7 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
   if (items.length === 0 && !canEdit) return null;
   if (items.length === 0 && !expanded) {
     return (
-      <div className={cx(r.card, d.evWide)}>
+      <div className={r.card}>
         <div className={r.cardHead}>
           <Button size="sm" onClick={() => setExpanded(true)}><Icon name="box" size={14} /> Satın alım ekle</Button>
           <span className={s.grow} />
@@ -164,7 +163,7 @@ export function Purchases({ eventId, eventDate, items, onRemove }: {
   }
 
   return (
-    <div className={cx(r.card, r.cardHover, d.evWide)}>
+    <div className={cx(r.card, r.cardHover)}>
       <div className={r.cardHead}>
         <Icon name="box" size={18} />
         <b>Satın alımlar</b>

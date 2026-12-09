@@ -4,6 +4,7 @@
 
 import type { RecordQuery } from "../../api/hooks";
 import type { Uuid } from "../../api/types";
+import { profileTab, safeReturn, type ProfileTab } from "../../features/profile/tabs";
 
 export type Route =
   | { name: "home" }
@@ -20,13 +21,20 @@ export type Route =
   | { name: "notifications" }
   | { name: "chats"; id: Uuid | null }
   | { name: "admin" }
-  | { name: "settings"; section: SettingsSection }
+  // `ret`: fatura formundan gelinince donus adresi (spec/81 D-6).
+  | { name: "settings"; section: SettingsSection; ret?: string | null }
   // Yonetim > Veri isleme ve LLM: profil ve gorev ayrintisi tam sayfa (KNOW-112).
   | { name: "llmProfile"; id: Uuid }
   | { name: "llmTask"; feature: string }
+  // Maliye (spec/81 §10): bolum + (fatura/dosya) kimligi; `edit` faturayi duzeltir.
+  | { name: "finance"; section: FinanceSection; id: string | null }
   | { name: "notFound" };
 
-export const SETTINGS_SECTIONS = ["profile", "notifications", "appearance", "sidebar"] as const;
+export type FinanceSection =
+  | "home" | "invoices" | "new" | "edit" | "mine" | "claims" | "ledger" | "materials" | "wall" | "vendors"
+  | "budget" | "analysis" | "recurring" | "templates";
+
+export const SETTINGS_SECTIONS = ["profile", "accounts", "notifications", "appearance", "privacy", "sidebar"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export const QUERY_KEYS = [
@@ -56,6 +64,10 @@ function query<K extends string>(path: string, keys: readonly K[], q: { [P in K]
   return s === "" ? path : `${path}?${s}`;
 }
 
+const PROFILE_SECTION: Record<ProfileTab, SettingsSection> = {
+  info: "profile", accounts: "accounts", notifications: "notifications", appearance: "appearance", privacy: "privacy",
+};
+
 export function parse(url: URL): Route {
   const seg = url.pathname.split("/").filter(Boolean);
   const [a, b] = seg;
@@ -74,9 +86,38 @@ export function parse(url: URL): Route {
   if (a === "chats" && seg.length === 1) return { name: "chats", id: null };
   if (a === "chats" && b !== undefined && seg.length === 2) return { name: "chats", id: b };
   if (a === "admin" && seg.length === 1) return { name: "admin" };
+  if (a === "finance") {
+    const f = (section: FinanceSection, id: string | null = null): Route => ({ name: "finance", section, id });
+    if (seg.length === 1) return f("home");
+    if (b === "invoices" && seg.length === 2) return f("invoices");
+    if (b === "invoices" && seg[2] === "new" && seg.length === 3) return f("new");
+    if (b === "invoices" && seg[2] !== undefined && seg[3] === "edit" && seg.length === 4) return f("edit", seg[2]);
+    if (b === "invoices" && seg[2] !== undefined && seg.length === 3) return f("invoices", seg[2]);
+    if (b === "mine" && seg.length === 2) return f("mine");
+    if (b === "mine" && seg[2] !== undefined && seg.length === 3) return f("mine", seg[2]);
+    if (b === "claims" && seg.length === 2) return f("claims");
+    if (b === "claims" && seg[2] !== undefined && seg.length === 3) return f("claims", seg[2]);
+    if (b === "ledger" && seg.length === 2) return f("ledger");
+    if (b === "materials" && seg.length === 2) return f("materials");
+    if (b === "wall" && seg.length === 2) return f("wall");
+    if (b === "vendors" && seg.length === 2) return f("vendors");
+    if (b === "vendors" && seg[2] !== undefined && seg.length === 3) return f("vendors", seg[2]);
+    if (b === "budget" && seg.length === 2) return f("budget");
+    if (b === "analysis" && seg.length === 2) return f("analysis");
+    if (b === "recurring" && seg.length === 2) return f("recurring");
+    if (b === "templates" && seg.length === 2) return f("templates");
+    if (b === "templates" && seg[2] !== undefined && seg.length === 3) return f("templates", seg[2]);
+  }
+  // Eski profil adresi (spec/82; fatura formu `?return=` ile gonderir) Ayarlar'a duser.
+  if (a === "profile" && seg.length === 1) {
+    return { name: "settings", section: PROFILE_SECTION[profileTab(url.searchParams.get("tab"))],
+      ret: safeReturn(url.searchParams.get("return")) };
+  }
   if (a === "settings" && seg.length === 1) return { name: "settings", section: "profile" };
   const section = SETTINGS_SECTIONS.find((x) => x === b);
-  if (a === "settings" && section !== undefined && seg.length === 2) return { name: "settings", section };
+  if (a === "settings" && section !== undefined && seg.length === 2) {
+    return { name: "settings", section, ret: safeReturn(url.searchParams.get("return")) };
+  }
   const [, , c, d] = seg;
   if (a === "admin" && b === "llm" && c === "profiles" && d !== undefined && seg.length === 4) return { name: "llmProfile", id: d };
   if (a === "admin" && b === "llm" && c === "tasks" && d !== undefined && seg.length === 4) return { name: "llmTask", feature: d };
@@ -116,10 +157,32 @@ export function href(r: Route): string {
     case "admin":
       return "/admin";
     case "settings":
-      return `/settings/${r.section}`;
+      return r.ret ? `/settings/${r.section}?return=${encodeURIComponent(r.ret)}` : `/settings/${r.section}`;
     case "llmProfile":
       return `/admin/llm/profiles/${r.id}`;
     case "llmTask":
       return `/admin/llm/tasks/${r.feature}`;
+    case "finance":
+      switch (r.section) {
+        case "home":
+          return "/finance";
+        case "new":
+          return "/finance/invoices/new";
+        case "edit":
+          return `/finance/invoices/${r.id ?? ""}/edit`;
+        case "invoices":
+        case "mine":
+        case "claims":
+        case "vendors":
+        case "templates":
+          return r.id === null ? `/finance/${r.section}` : `/finance/${r.section}/${r.id}`;
+        case "ledger":
+        case "materials":
+        case "wall":
+        case "budget":
+        case "analysis":
+        case "recurring":
+          return `/finance/${r.section}`;
+      }
   }
 }

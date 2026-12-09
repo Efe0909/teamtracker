@@ -1,5 +1,6 @@
-// Bildirim varsayilanlari: kademe + sessiz saat. Sohbet basina ozel secim
-// sohbetin kendi zil menusunden (`features/chat/ChatBell.tsx`).
+// Bildirim varsayilanlari (spec/82 §3.3): kademe + sessiz saat + bu cihaz.
+// Profil sayfasinin "Bildirimler" bolumu. Sohbet basina ozel secim sohbetin
+// kendi zil menusunden (`features/chat/ChatBell.tsx`).
 
 import { useEffect, useState } from "react";
 import { errorText } from "../../api/client";
@@ -8,21 +9,22 @@ import type { NotifyLevel } from "../../api/types";
 import { NOTIFY } from "../../lib/labels";
 import { useLookup } from "../../lib/lookup";
 import { disablePush, enablePush, pushState, type PushState } from "../../lib/push";
-import { Button, Choices, Dialog, ui, useToast } from "../../ui/ui";
+import { Button, Choices, ui, useToast } from "../../ui/ui";
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
 const hh = (h: number) => `${String(h).padStart(2, "0")}:00`;
 
-export function NotifySettings({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** Mobil profil sayfasinin bolumu: aciklama + form. */
+export function NotifySection() {
   return (
-    <Dialog open={open} onClose={onClose} title="Bildirimler"
-      hint="Varsayılan seçimin. Bir sohbette farklı istersen, o sohbetin zil simgesinden ayrıca seç.">
-      <NotifyForm active={open} />
-    </Dialog>
+    <>
+      <p className={ui.fieldHint}>Varsayılan seçimin. Bir sohbette farklı istersen, o sohbetin zil simgesinden ayrıca seç.</p>
+      <NotifyForm />
+    </>
   );
 }
 
-/** Ayarlar sayfasinda ve mobil pencerede ayni govde. `active`: cihaz durumu yalniz gorunurken okunur. */
+/** Ayarlar sayfasinda ve mobil profil sayfasinda ayni govde. `active`: cihaz durumu yalniz gorunurken okunur. */
 export function NotifyForm({ active = true }: { active?: boolean }) {
   const q = useNotifyPrefs();
   const L = useLookup();

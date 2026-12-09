@@ -3,8 +3,11 @@
 
 import { useEffect } from "react";
 import { useWall, WALLS } from "../../features/chat/wall";
-import { NotifyForm } from "../../features/profile/NotifySettings";
-import { ProfileForm } from "../../features/profile/ProfileDialog";
+import { BankAccounts } from "../../features/profile/BankAccounts";
+import { NotifyForm } from "../../features/profile/NotifySection";
+import { PrivacySection } from "../../features/profile/ProfilePage";
+import { ProfileForm } from "../../features/profile/ProfileForm";
+import { onLinkClick } from "../../lib/router";
 import { setTheme, useTheme, type Theme } from "../../lib/theme";
 import { useAdvanced, useUiModePref, type UiMode } from "../../lib/uiMode";
 import { Button, Segmented } from "../../ui/ui";
@@ -18,6 +21,10 @@ import { href, type SettingsSection } from "./routes";
 const SECTIONS: { key: SettingsSection; label: string; icon: IconName; hint: string }[] = [
   { key: "profile", label: "Profil", icon: "user", hint: "Ad, fotoğraf, telefon ve doğum günün." },
   {
+    key: "accounts", label: "Hesap numaralarım", icon: "wallet",
+    hint: "Geri ödemelerin yatacağı IBAN'lar. Yalnız sen, yöneticiler ve maliye yetkilisi görür.",
+  },
+  {
     key: "notifications", label: "Bildirimler", icon: "bell",
     hint: "Varsayılan seçimin. Bir sohbette farklı istersen, o sohbetin zil simgesinden ayrıca seç.",
   },
@@ -26,12 +33,16 @@ const SECTIONS: { key: SettingsSection; label: string; icon: IconName; hint: str
     hint: "Tema ve yerleşim tercihleri. Bu cihazda saklanır; sunucuya gitmez.",
   },
   {
+    key: "privacy", label: "Gizlilik ve veri", icon: "lock",
+    hint: "Hangi verinin saklandığı, kimin gördüğü ve verilerini indirme.",
+  },
+  {
     key: "sidebar", label: "Kenar çubuğu", icon: "sliders",
     hint: "Neyin görüneceğini seç. Gizlenen modüller Panolar'daki listeden ve ⌘K'dan yine açılır. Tercihler bu cihazda saklanır.",
   },
 ];
 
-export function Settings({ section }: { section: SettingsSection }) {
+export function Settings({ section, ret }: { section: SettingsSection; ret: string | null }) {
   useEffect(() => {
     document.title = "Ayarlar — EkipTakip";
   }, []);
@@ -60,8 +71,16 @@ export function Settings({ section }: { section: SettingsSection }) {
           </div>
           <div className={s.setBody}>
             <p className={s.setHint}>{cur.hint}</p>
+            {ret !== null && cur.key === "accounts" && (
+              <p className={s.returnStrip} role="status">
+                Fatura yüklemek için önce bir hesap numarası eklemelisin.{" "}
+                <a href={ret} onClick={(e) => onLinkClick(e, ret)}>Faturaya dön</a>
+              </p>
+            )}
             {cur.key === "profile" ? <ProfileForm />
+              : cur.key === "accounts" ? <BankAccounts />
               : cur.key === "notifications" ? <NotifyForm />
+              : cur.key === "privacy" ? <PrivacySection />
               : cur.key === "appearance" ? <AppearanceSection />
               : <SidebarSection />}
           </div>

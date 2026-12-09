@@ -5,7 +5,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useEvents, useNotifications } from "../../api/hooks";
-import { ProfileDialog } from "../../features/profile/ProfileDialog";
+import { useProfileGate } from "../../features/profile/ProfilePage";
+import { RecordMarkdownProvider } from "../../features/record/MarkdownRecords";
 import { useLookup } from "../../lib/lookup";
 import { mergeOrder, moveTo } from "../../lib/order";
 import { navigate, useLocation } from "../../lib/router";
@@ -22,6 +23,7 @@ import s from "./dashboard.module.css";
 import { DataTree } from "./DataTree";
 import { EventPage } from "./EventPage";
 import { Events, EventMonth } from "./Events";
+import { Finance } from "./Finance";
 import { Home } from "./Home";
 import { available, MODULES, useNavPrefs, type AppModule } from "./modules";
 import { Chats } from "./Chats";
@@ -34,6 +36,9 @@ import { href, parse, type Route } from "./routes";
 import { Settings } from "./Settings";
 import { Tasks } from "./Tasks";
 import { TeamPage, Teams } from "./Teams";
+
+const recordHref = (id: string) => href({ name: "record", id });
+const recordSearchHref = (title: string) => href({ name: "tasks", query: { search: title } });
 
 export default function Dashboard() {
   const route = parse(useLocation());
@@ -51,6 +56,8 @@ export default function Dashboard() {
 
   // Gezinince cekmece kapanir.
   useEffect(() => setDrawer(false), [route.name, "id" in route ? route.id : ""]);
+  // Telefonsuz profil (spec/82 P6): her adres Ayarlar > Profil'e doner.
+  useProfileGate(route.name === "settings" && route.section === "profile", goProfileSettings);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
@@ -64,6 +71,7 @@ export default function Dashboard() {
 
   return (
     <UiModeProvider>
+    <RecordMarkdownProvider recordHref={recordHref} searchHref={recordSearchHref}>
     <div className={s.shell} data-drawer={drawer} data-folded={folded}>
       <a className={s.skip} href="#main">İçeriğe geç</a>
       <Sidebar route={route} onSearch={() => setPalette(true)} />
@@ -85,14 +93,19 @@ export default function Dashboard() {
       </div>
       <Palette open={palette} onOpenChange={setPalette} />
     </div>
+    </RecordMarkdownProvider>
     </UiModeProvider>
   );
 }
+
+const goProfileSettings = () => navigate(href({ name: "settings", section: "profile" }), { replace: true });
 
 function Page({ route }: { route: Route }) {
   switch (route.name) {
     case "home":
       return <Home />;
+    case "finance":
+      return <Finance section={route.section} id={route.id} />;
     case "tasks":
       return <Tasks query={route.query} />;
     case "record":
@@ -120,7 +133,7 @@ function Page({ route }: { route: Route }) {
     case "admin":
       return <Admin />;
     case "settings":
-      return <Settings section={route.section} />;
+      return <Settings section={route.section} ret={route.ret ?? null} />;
     case "llmProfile":
       return <AdminLlmProfile id={route.id} />;
     case "llmTask":
@@ -152,7 +165,6 @@ function Sidebar({ route, onSearch }: { route: Route; onSearch: () => void }) {
   const prefs = useNavPrefs();
   const mine = new Set(L.meta.me.team_ids);
   const teams = [...L.plainTeams].sort((a, b) => Number(mine.has(b.id)) - Number(mine.has(a.id)) || a.name.localeCompare(b.name, "tr"));
-  const [profileOpen, setProfileOpen] = useState(!L.meta.me.profile_complete);
   const [teamsOpen, setTeamsOpen] = useStored("nav.teams.open", true);
   const current = route.name === "team" || route.name === "pillar" ? route.id : null;
 
@@ -323,7 +335,6 @@ function Sidebar({ route, onSearch }: { route: Route; onSearch: () => void }) {
           Çıkış yap
         </MenuItem>
       </Menu>
-      <ProfileDialog open={profileOpen} onClose={() => setProfileOpen(false)} />
     </nav>
   );
 }

@@ -143,8 +143,9 @@ impl Filters {
                     Person::Me | Person::Id(_) => {
                         let id = if let Person::Id(id) = who { *id } else { user.id };
                         qb.push("(r.owner_id = ").push_bind(id)
-                          .push(" or r.id in (select record_id from actions where owner_id = ").push_bind(id)
-                          .push(" and status in ('open','in_progress')))");
+                          .push(" or r.id in (select a.record_id from actions a \
+                                 join action_assignees x on x.action_id = a.id where x.user_id = ").push_bind(id)
+                          .push(" and a.status in ('open','in_progress')))");
                     }
                 }
             }
@@ -204,9 +205,10 @@ impl Filters {
               .push(" or r.created_by = ").push_bind(user.id)
               .push(" or r.id in (select record_id from record_participants where user_id = ")
               .push_bind(user.id)
-              .push(") or r.id in (select record_id from actions where owner_id = ")
+              .push(") or r.id in (select a.record_id from actions a \
+                     join action_assignees x on x.action_id = a.id where x.user_id = ")
               .push_bind(user.id)
-              .push(" and status in ('open','in_progress')))");
+              .push(" and a.status in ('open','in_progress')))");
         }
     }
 
