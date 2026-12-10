@@ -30,9 +30,13 @@ export type Route =
   | { name: "finance"; section: FinanceSection; id: string | null }
   | { name: "notFound" };
 
+// Uc sayfa, surecin sirasiyla (Efe, 2026-12-10): Satin alimlar (materials/wall/vendors),
+// Faturalar ve SEB (asama seridi: invoices → approved → claims → sent → paid; mine,
+// templates, new, edit), Kasa ve Butce (money).
 export type FinanceSection =
-  | "home" | "invoices" | "new" | "edit" | "mine" | "claims" | "ledger" | "materials" | "wall" | "vendors"
-  | "budget" | "analysis" | "recurring" | "templates";
+  | "materials" | "wall" | "vendors"
+  | "invoices" | "approved" | "claims" | "sent" | "paid" | "mine" | "templates" | "new" | "edit"
+  | "money";
 
 export const SETTINGS_SECTIONS = ["profile", "accounts", "notifications", "appearance", "privacy", "sidebar"] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
@@ -88,7 +92,13 @@ export function parse(url: URL): Route {
   if (a === "admin" && seg.length === 1) return { name: "admin" };
   if (a === "finance") {
     const f = (section: FinanceSection, id: string | null = null): Route => ({ name: "finance", section, id });
-    if (seg.length === 1) return f("home");
+    if (seg.length === 1) return f("invoices");
+    // Eski bolumler (Genel, defter, butce, analiz, tekrarlayan) Kasa ve Butce'ye duser.
+    if (seg.length === 2 && ["money", "ledger", "budget", "analysis", "recurring"].includes(b ?? "")) return f("money");
+    for (const x of ["approved", "sent", "paid"] as const) {
+      if (b === x && seg.length === 2) return f(x);
+      if (b === x && seg[2] !== undefined && seg.length === 3) return f(x, seg[2]);
+    }
     if (b === "invoices" && seg.length === 2) return f("invoices");
     if (b === "invoices" && seg[2] === "new" && seg.length === 3) return f("new");
     if (b === "invoices" && seg[2] !== undefined && seg[3] === "edit" && seg.length === 4) return f("edit", seg[2]);
@@ -97,14 +107,10 @@ export function parse(url: URL): Route {
     if (b === "mine" && seg[2] !== undefined && seg.length === 3) return f("mine", seg[2]);
     if (b === "claims" && seg.length === 2) return f("claims");
     if (b === "claims" && seg[2] !== undefined && seg.length === 3) return f("claims", seg[2]);
-    if (b === "ledger" && seg.length === 2) return f("ledger");
     if (b === "materials" && seg.length === 2) return f("materials");
     if (b === "wall" && seg.length === 2) return f("wall");
     if (b === "vendors" && seg.length === 2) return f("vendors");
     if (b === "vendors" && seg[2] !== undefined && seg.length === 3) return f("vendors", seg[2]);
-    if (b === "budget" && seg.length === 2) return f("budget");
-    if (b === "analysis" && seg.length === 2) return f("analysis");
-    if (b === "recurring" && seg.length === 2) return f("recurring");
     if (b === "templates" && seg.length === 2) return f("templates");
     if (b === "templates" && seg[2] !== undefined && seg.length === 3) return f("templates", seg[2]);
   }
@@ -164,24 +170,22 @@ export function href(r: Route): string {
       return `/admin/llm/tasks/${r.feature}`;
     case "finance":
       switch (r.section) {
-        case "home":
-          return "/finance";
         case "new":
           return "/finance/invoices/new";
         case "edit":
           return `/finance/invoices/${r.id ?? ""}/edit`;
         case "invoices":
+        case "approved":
         case "mine":
         case "claims":
+        case "sent":
+        case "paid":
         case "vendors":
         case "templates":
           return r.id === null ? `/finance/${r.section}` : `/finance/${r.section}/${r.id}`;
-        case "ledger":
         case "materials":
         case "wall":
-        case "budget":
-        case "analysis":
-        case "recurring":
+        case "money":
           return `/finance/${r.section}`;
       }
   }

@@ -1305,6 +1305,14 @@ export interface FinanceSummary {
   }[];
 }
 
+/** GET /api/finance/overview: maliye disinin gordugu tek sekil (bilerek dar). */
+export interface FinanceOverview {
+  cash_balance: number;
+  seb_receivable: number;
+  period: FinancePeriod | null;
+  categories: { category_id: Uuid | null; planned: number; spent: number; committed: number }[];
+}
+
 export interface FxQuote {
   currency: string;
   on: IsoDate;

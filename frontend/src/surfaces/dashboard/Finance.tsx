@@ -1,29 +1,30 @@
-// Maliye (spec/81 §10): Yonetim'le ortak bolum sekmeleri. Gormek "maliye" yetkisi
-// ister (§4); digerleri yalniz "Fatura ekle" ve "Faturalarim"i gorur.
+// Maliye (spec/81 §10): uc sayfa, satin alim surecinin sirasiyla (Efe, 2026-12-10):
+//   Satin alimlar   — ihtiyac, tedarikci, satin alma, faturayi kaleme baglama (adim 1-4)
+//   Faturalar ve SEB — onay, dosyada gruplama, mail, SEB, iade (adim 5-7)
+//   Kasa ve Butce   — uyeye odeme, defter, tekrarlayan, butce, analiz (adim 7-8)
+// Maliye disi: "Faturalarim" + yalniz toplamli Kasa ve Butce; basit kipte yalniz
+// Faturalarim (sekme cubugu yok). Gormek "maliye" yetkisi ister (§4); uclar yine
+// kendisi denetler.
 
 import { useEffect, useRef, useState } from "react";
-import { errorText } from "../../api/client";
-import { useFinanceSummary, useInvoices, useLedgerWrite, usePeriods } from "../../api/hooks";
+import { useClaimSlots, useFinanceSummary, useInvoices, usePeriods } from "../../api/hooks";
 import type { ClaimStatus, InvoiceStatus } from "../../api/types";
 import { InvoiceForm } from "../../features/finance/InvoiceForm";
 import { profileHref } from "../../features/profile/tabs";
 import type { Lookup } from "../../lib/lookup";
 import { useLookup } from "../../lib/lookup";
 import { money } from "../../lib/money";
-import { navigate } from "../../lib/router";
+import { navigate, useLocation } from "../../lib/router";
+import { useAdvanced } from "../../lib/uiMode";
 import { Icon } from "../../ui/icons";
-import { PaginatedList } from "../../ui/PaginatedList";
-import { Button, cx, Link, Loading, Picker, Segmented, ui, useToast } from "../../ui/ui";
+import { cx, Link, Loading, Picker, Segmented, ui, useToast } from "../../ui/ui";
 import d from "./dashboard.module.css";
-import { FinanceAnalysis } from "./FinanceAnalysis";
-import { FinanceBudget } from "./FinanceBudget";
-import { FinanceClaims } from "./FinanceClaims";
+import { FinanceClaims, slotVisible, type ClaimStage } from "./FinanceClaims";
 import { FinanceInvoices, InvoiceDetail } from "./FinanceInvoices";
-import { FinanceLedger } from "./FinanceLedger";
-import { FinancePeriodContext } from "./FinancePeriod";
+import { FinanceMoney, MoneyOverview } from "./FinanceMoney";
+import { FinancePeriodContext, useFinancePeriod } from "./FinancePeriod";
 import p from "./financePages.module.css";
 import { FinanceMaterials, FinanceVendors, FinanceWall } from "./FinancePurchasing";
-import { FinanceRecurring } from "./FinanceRecurring";
 import { FinanceTemplates } from "./FinanceTemplates";
 import s from "./fin.module.css";
 import { href, type FinanceSection } from "./routes";
@@ -64,38 +65,65 @@ export function formatDay(iso: string | null): string {
   return new Date(y, m - 1, day).toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
 }
 
-const TITLES: Record<FinanceSection, string> = {
-  home: "Genel", invoices: "Fatura onayı", new: "Fatura ekle", edit: "Faturayı düzelt", mine: "Faturalarım",
-  claims: "SEB iadeleri", ledger: "Kulüp kasası", materials: "Malzemeler", wall: "Satın alım duvarı",
-  vendors: "Tedarikçiler", budget: "Dönem bütçesi", analysis: "Analiz", recurring: "Tekrarlayan giderler",
-  templates: "Mail şablonları",
+type Page = "purchases" | "flow" | "money";
+
+const PAGE_OF: Record<FinanceSection, Page> = {
+  materials: "purchases", wall: "purchases", vendors: "purchases",
+  invoices: "flow", approved: "flow", claims: "flow", sent: "flow", paid: "flow",
+  mine: "flow", templates: "flow", new: "flow", edit: "flow",
+  money: "money",
 };
+
+const PAGE_TITLE: Record<Page, string> = { purchases: "Satın alımlar", flow: "Faturalar ve SEB", money: "Kasa ve Bütçe" };
+const PAGE_HOME: Record<Page, FinanceSection> = { purchases: "materials", flow: "invoices", money: "money" };
+
+const TITLES: Record<FinanceSection, string> = {
+  materials: "Malzemeler", wall: "Satın alım panosu", vendors: "Tedarikçiler",
+  invoices: "Onay bekleyen", approved: "Onaylandı", claims: "Dosyada", sent: "SEB'de / imzada", paid: "İade geldi",
+  mine: "Faturalarım", templates: "Mail şablonları", new: "Fatura ekle", edit: "Faturayı düzelt",
+  money: "Kasa ve Bütçe",
+};
+
+/** Kisinin gorebildigi bolumler: maliye hepsi; disi Faturalarim (+ gelismis kipte toplamlar). */
+function allowed(viewer: boolean, advanced: boolean): (x: FinanceSection) => boolean {
+  if (viewer) return () => true;
+  return (x) => ["mine", "new", "edit"].includes(x) || (advanced && x === "money");
+}
 
 export function Finance({ section, id }: { section: FinanceSection; id: string | null }) {
   const L = useLookup();
   const viewer = isFinanceViewer(L);
+  const advanced = useAdvanced();
+  const loc = useLocation();
   const periods = usePeriods(viewer);
   const [periodId, setPeriodId] = useState<string | null>(null);
   const day = new Date().toLocaleDateString("en-CA");
   const currentPeriod = periods.data?.find((p) => p.from <= day && p.to >= day) ?? periods.data?.[0] ?? null;
   const period = periodId === "all" ? null : periods.data?.find((p) => p.id === periodId) ?? currentPeriod;
-  // Maliye disi: Genel yerine Faturalarim.
-  const effective: FinanceSection = !viewer && !["new", "edit", "mine"].includes(section) ? "mine" : section;
+  const effective: FinanceSection = allowed(viewer, advanced)(section) ? section : "mine";
+  const page = PAGE_OF[effective];
+  // Eski adresler (/finance, /finance/ledger, /finance/budget…) ve yetkisiz bolum
+  // kanonik adrese yazilir: geri tusu eski bolume donmesin.
+  const canonical = fin(effective, effective === section ? id : null);
+  useEffect(() => {
+    if (loc.pathname !== canonical) navigate(canonical + loc.search + loc.hash, { replace: true });
+  }, [canonical, loc.pathname, loc.search, loc.hash]);
   useEffect(() => {
     document.title = `${TITLES[effective]} · Maliye — EkipTakip`;
   }, [effective]);
+  const periodPicker = viewer && (["claims", "sent", "paid", "templates", "money"] as FinanceSection[]).includes(effective);
   return (
     <FinancePeriodContext value={period}>
     <div className={d.page}>
       <div className={d.pageHead}>
         <div className={d.pageTitle}>
-          <h1>{effective === "home" ? "Maliye" : TITLES[effective]}</h1>
+          <h1>{viewer ? PAGE_TITLE[page] : effective === "money" ? PAGE_TITLE.money : "Faturalarım"}</h1>
         </div>
         <div className={p.pageActions}>
-        {viewer && ["claims", "ledger", "templates"].includes(effective) && (
+        {periodPicker && (
           <Picker className={p.periodPicker} label="Dönem" value={period?.id ?? "all"} onChange={(value) => {
             setPeriodId(value);
-            if (effective === "claims" && id !== null) navigate(fin("claims"));
+            if (["claims", "sent", "paid"].includes(effective) && id !== null) navigate(fin(effective));
           }} options={[{ value: "all", label: "Tüm dönemler" }, ...(periods.data ?? []).map((p) => ({ value: p.id, label: p.name }))]} />
         )}
         {effective !== "new" && (
@@ -105,19 +133,20 @@ export function Finance({ section, id }: { section: FinanceSection; id: string |
         )}
         </div>
       </div>
-      <FinanceNav section={effective} viewer={viewer} />
+      {viewer ? <PageNav page={page} /> : advanced && <MemberNav section={effective} />}
+      {page === "purchases" && <PurchasesNav section={effective} />}
+      {page === "flow" && viewer && <FlowNav section={effective} />}
       <div className={s.main}>
-        {effective === "home" && <Home />}
-        {effective === "invoices" && <FinanceInvoices id={id} />}
-        {effective === "claims" && <FinanceClaims id={id} />}
-        {effective === "ledger" && <FinanceLedger />}
         {effective === "materials" && <FinanceMaterials />}
         {effective === "wall" && <FinanceWall />}
         {effective === "vendors" && <FinanceVendors id={id} />}
-        {effective === "budget" && <FinanceBudget />}
-        {effective === "analysis" && <FinanceAnalysis />}
-        {effective === "recurring" && <FinanceRecurring />}
+        {effective === "invoices" && <FinanceInvoices id={id} stage="pending" />}
+        {effective === "approved" && <FinanceInvoices id={id} stage="approved" />}
+        {effective === "claims" && <FinanceClaims id={id} stage="draft" />}
+        {effective === "sent" && <FinanceClaims id={id} stage="sent" />}
+        {effective === "paid" && <FinanceClaims id={id} stage="paid" />}
         {effective === "templates" && <FinanceTemplates id={id} />}
+        {effective === "money" && (viewer ? <FinanceMoney /> : <MoneyOverview />)}
         {effective === "mine" && <Mine id={id} />}
         {effective === "new" && <NewInvoice />}
         {effective === "edit" && id !== null && <EditInvoice id={id} />}
@@ -127,153 +156,83 @@ export function Finance({ section, id }: { section: FinanceSection; id: string |
   );
 }
 
-const SECTIONS: FinanceSection[] = ["home", "invoices", "claims", "ledger", "budget", "analysis",
-  "materials", "wall", "vendors", "recurring", "templates", "mine"];
-
-function FinanceNav({ section, viewer }: { section: FinanceSection; viewer: boolean }) {
-  const pending = useInvoices({ status: "pending" });
-  const sections: FinanceSection[] = viewer ? SECTIONS : ["mine"];
-  const active = section === "edit" ? viewer ? "invoices" : "mine" : section;
+function useScrollSelected(active: string) {
   const nav = useRef<HTMLElement>(null);
   useEffect(() => {
     nav.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
   }, [active]);
+  return nav;
+}
+
+function PageNav({ page }: { page: Page }) {
+  const pages: Page[] = ["purchases", "flow", "money"];
   return (
-    <nav ref={nav} className={s.subnav} aria-label="Maliye bölümleri">
-      <Segmented label="Maliye bölümü" value={active} onChange={(next) => navigate(fin(next))}
-        options={sections.map((value) => ({ value, label: TITLES[value],
-          ...(value === "invoices" && (pending.data?.length ?? 0) > 0 ? { count: pending.data?.length ?? 0 } : {}),
-        }))} />
+    <nav className={s.subnav} aria-label="Maliye sayfaları">
+      <Segmented label="Maliye sayfası" value={page} onChange={(next) => navigate(fin(PAGE_HOME[next]))}
+        options={pages.map((value) => ({ value, label: PAGE_TITLE[value] }))} />
     </nav>
   );
 }
 
-// --- Genel ---------------------------------------------------------------------
-
-function Home() {
-  const L = useLookup();
-  const q = useFinanceSummary();
-  const pay = useLedgerWrite();
-  const toast = useToast();
-  if (q.error !== null) return <p role="alert">{errorText(q.error)}</p>;
-  if (q.data === undefined) return <Loading />;
-  const v = q.data;
-  const debt = v.member_debts.reduce((a, x) => a + x.outstanding, 0);
-  const net = v.cash_balance + v.seb_receivable - debt;
-  const canPay = L.can("manage_ledger");
+function MemberNav({ section }: { section: FinanceSection }) {
+  const value = section === "money" ? "money" : "mine";
   return (
-    <>
-      <div className={s.panel}>
-        <div className={s.pos}>
-          <Link href={fin("ledger")} className={cx(s.tile, s.tileLink)}>
-            <span className={s.lbl}><span className={cx(s.dot, s.dotOk)} />Kulüp kasası</span>
-            <span className={s.val}>{money(v.cash_balance)}</span>
-            <span className={s.meta}>
-              {v.last_check === null ? "Mutabakat yapılmadı"
-                : `Son mutabakat ${formatDay(v.last_check.checked_on)} · ${v.last_check.diff === 0 ? "banka ile aynı" : `fark ${money(v.last_check.diff)}`}`}
-            </span>
-          </Link>
-          <Link href={fin("claims")} className={cx(s.tile, s.tileLink)}>
-            <span className={s.lbl}><span className={cx(s.dot, s.dotWarn)} />SEB'den alacak</span>
-            <span className={s.val}>{money(v.seb_receivable)}</span>
-            <span className={s.meta}>{v.claims_waiting} dosyada iade bekliyor</span>
-          </Link>
-          {/* Ayni sayfada asagidaki "Uyelere borc" paneline atlar (plain anchor: SPA yonlendirmesine girmez). */}
-          <a href="#member-debts" className={cx(s.tile, s.tileLink)}>
-            <span className={s.lbl}><span className={cx(s.dot, s.dotErr)} />Üyelere borç</span>
-            <span className={cx(s.val, debt > 0 && s.neg)}>{debt > 0 ? `−${money(debt)}` : money(0)}</span>
-            <span className={s.meta}>{v.member_debts.length} kişi</span>
-          </a>
-          <div className={s.tile}>
-            <span className={s.lbl}>Net durum</span>
-            <span className={s.val}>{money(net)}</span>
-            <span className={s.meta}>Kasa + SEB alacağı − üyelere borç</span>
-          </div>
-        </div>
-      </div>
+    <nav className={s.subnav} aria-label="Maliye sayfaları">
+      <Segmented label="Maliye sayfası" value={value} onChange={(next) => navigate(fin(next))}
+        options={[{ value: "mine", label: "Faturalarım" }, { value: "money", label: PAGE_TITLE.money }]} />
+    </nav>
+  );
+}
 
-      <div className={s.cols}>
-        <div className={s.panel}>
-          <div className={s.ph}><h2>Yaklaşan ödemeler</h2><span className={s.sub}>önümüzdeki 30 gün</span></div>
-          <PaginatedList label="Yaklaşan ödemeler" className={s.list}
-            empty={<div className={s.empty}>Önümüzdeki 30 günde ödeme görünmüyor.</div>}>
-            {v.member_debts.filter((x) => x.payable > 0).map((x) => (
-              <div key={x.user_id} className={cx(s.row, s.rDue)}>
-                <span className={s.date}>şimdi</span>
-                <span className={s.t}><b>{L.user(x.user_id)?.name ?? "?"} için iade</b><span>Ödenebilir: SEB iadesi geldi ya da kasadan karşılanır</span></span>
-                <StatusTag label="Üyeye borç" tone={s.tErr ?? ""} />
-                <span className={s.num}>{money(x.payable)}</span>
-              </div>
-            ))}
-            {v.upcoming.map((u) => (
-              <div key={`${u.kind}-${u.id}`} className={cx(s.row, s.rDue)}>
-                <span className={s.date}>{formatDay(u.due)}</span>
-                <span className={s.t}>
-                  <b>{u.label}</b>
-                  <span>{u.kind === "material" ? `Onaylı, henüz alınmadı${u.event !== null && u.event !== undefined ? ` · ${u.event}` : ""}` : "Tekrarlayan gider"}</span>
-                </span>
-                <StatusTag label={u.kind === "material" ? "Alınmadı" : "Tekrarlayan"} tone={u.kind === "material" ? s.tWarn ?? "" : ""} />
-                <span className={s.num}>{u.amount === null ? "—" : money(u.amount, u.currency ?? "TRY")}</span>
-              </div>
-            ))}
-          </PaginatedList>
-        </div>
+function PurchasesNav({ section }: { section: FinanceSection }) {
+  const opts: FinanceSection[] = ["materials", "wall", "vendors"];
+  const labels: Partial<Record<FinanceSection, string>> = { materials: "Liste", wall: "Pano", vendors: "Tedarikçiler" };
+  return (
+    <nav className={s.subnav} aria-label="Satın alım görünümü">
+      <Segmented label="Satın alım görünümü" value={section} onChange={(next) => navigate(fin(next))}
+        options={opts.map((value) => ({ value, label: labels[value] ?? TITLES[value] }))} />
+    </nav>
+  );
+}
 
-        <div className={s.panel}>
-          <div className={s.ph}><h2>Bekleyen işler</h2></div>
-          <PaginatedList label="Bekleyen işler" className={s.list}>
-            <Link href={fin("invoices")} className={cx(s.row, s.rInv)}>
-              <span className={s.t}>
-                <b>{v.pending_invoices === 0 ? "Onay bekleyen fatura yok" : `${v.pending_invoices} fatura onay bekliyor`}</b>
-                <span>{v.oldest_pending === null ? "Kuyruk boş" : `En eskisi ${formatDay(v.oldest_pending)}`}</span>
-              </span>
-              <StatusTag label="Fatura onayı" tone={v.pending_invoices > 0 ? s.tWarn ?? "" : ""} />
-              <span />
-            </Link>
-            {v.unclaimed > 0 && (
-              <Link href={fin("claims")} className={cx(s.row, s.rInv)}>
-                <span className={s.t}><b>{v.unclaimed} SEB faturası dosyasız</b><span>Ayın dosyası gönderilmişti; bir dosyaya taşı</span></span>
-                <StatusTag label="SEB iadesi" tone={s.tInfo ?? ""} />
-                <span />
-              </Link>
-            )}
-            {v.last_check !== null && v.last_check.diff !== 0 && (
-              <Link href={fin("ledger")} className={cx(s.row, s.rInv)}>
-                <span className={s.t}><b>Kasa banka ile tutmuyor</b><span>Fark {money(v.last_check.diff)} · {formatDay(v.last_check.checked_on)}</span></span>
-                <StatusTag label="Kasa" tone={s.tErr ?? ""} />
-                <span />
-              </Link>
-            )}
-          </PaginatedList>
-        </div>
-      </div>
+/** Asama seridi: faturanin onaydan iadeye yolu (adim 5-7). Sayilar ozet + dosya satirlarindan. */
+const STAGES: FinanceSection[] = ["invoices", "approved", "claims", "sent", "paid"];
 
-      {v.member_debts.length > 0 && (
-        <div id="member-debts" className={s.panel}>
-          <div className={s.ph}><h2>Üyelere borç</h2><span className={s.sub}>onaylı, üyenin ödediği faturalar − yapılan ödemeler</span></div>
-          <PaginatedList label="Üyelere borç" className={s.list}>
-            {v.member_debts.map((x) => (
-              <div key={x.user_id} className={cx(s.row, s.rPerson)}>
-                <span className={s.t}>
-                  <b>{L.user(x.user_id)?.name ?? "?"}</b>
-                  <span>{x.payable > 0 ? `${money(x.payable)} ödenebilir` : "SEB iadesi bekleniyor"}</span>
-                </span>
-                <span className={s.num}>{money(x.outstanding)}</span>
-                {canPay && x.payable > 0 ? (
-                  <Button size="sm" disabled={pay.isPending} onClick={() => {
-                    if (!window.confirm(`${L.user(x.user_id)?.name ?? "Üye"} için ${money(x.payable)} kasadan ödenmiş olarak yazılacak.`)) return;
-                    pay.mutate({ op: "payout", user_id: x.user_id, amount: Math.round(x.payable * 100) / 100 }, {
-                      onSuccess: () => toast({ text: "Ödeme kasaya yazıldı", error: false }),
-                      onError: (e) => toast({ text: errorText(e), error: true }),
-                    });
-                  }}>Öde</Button>
-                ) : <span />}
-              </div>
-            ))}
-          </PaginatedList>
-        </div>
-      )}
-    </>
+function FlowNav({ section }: { section: FinanceSection }) {
+  const summary = useFinanceSummary();
+  const slots = useClaimSlots();
+  const period = useFinancePeriod();
+  const active = section === "edit" || section === "new" ? "invoices" : section;
+  const nav = useScrollSelected(active);
+  const count = (stage: ClaimStage) => (slots.data ?? []).filter((c) => slotVisible(c, stage, period)).length;
+  const counts: Partial<Record<FinanceSection, number>> = {
+    invoices: summary.data?.pending_invoices ?? 0,
+    approved: summary.data?.unclaimed ?? 0,
+    claims: count("draft"),
+    sent: count("sent"),
+  };
+  return (
+    <nav ref={nav} className={s.subnav} aria-label="Fatura ve iade aşamaları">
+      <Segmented label="Aşama" value={active} onChange={(next) => navigate(fin(next))}
+        options={[...STAGES, "mine" as const, "templates" as const].map((value) => ({ value, label: TITLES[value],
+          ...((counts[value] ?? 0) > 0 ? { count: counts[value] } : {}),
+        }))} />
+      {summary.data !== undefined && <PendingWork v={summary.data} />}
+    </nav>
+  );
+}
+
+/** Eski Genel'in "Bekleyen isler"i: asama seridinin altinda tek satirlik uyarilar. */
+function PendingWork({ v }: { v: { pending_invoices: number; oldest_pending: string | null; unclaimed: number; last_check: { diff: number; checked_on: string } | null } }) {
+  const items: { href: string; text: string }[] = [];
+  if (v.pending_invoices > 0) items.push({ href: fin("invoices"), text: `${v.pending_invoices} fatura onay bekliyor${v.oldest_pending === null ? "" : ` · en eskisi ${formatDay(v.oldest_pending)}`}` });
+  if (v.unclaimed > 0) items.push({ href: fin("approved"), text: `${v.unclaimed} SEB faturası dosyasız: ayın dosyası gönderilmişti, bir dosyaya taşı` });
+  if (v.last_check !== null && v.last_check.diff !== 0) items.push({ href: `${fin("money")}#ledger`, text: `Kasa banka ile tutmuyor · fark ${money(v.last_check.diff)}` });
+  if (items.length === 0) return null;
+  return (
+    <ul className={p.pendingWork} aria-label="Bekleyen işler">
+      {items.map((x) => <li key={x.href}><Link href={x.href}>{x.text}</Link></li>)}
+    </ul>
   );
 }
 

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { errorText } from "../../api/client";
 import { useClaim, useClaimSlots, useClaimWrite, useEvents } from "../../api/hooks";
-import type { ClaimRow, ClaimSlot, ClaimStatus } from "../../api/types";
+import type { ClaimRow, ClaimSlot, ClaimStatus, FinancePeriod } from "../../api/types";
 import { useLookup } from "../../lib/lookup";
 import { money, parseAmount } from "../../lib/money";
 import { navigate } from "../../lib/router";
@@ -32,7 +32,32 @@ export function claimTitle(c: Pick<ClaimRow, "kind" | "event_title" | "month">):
 
 /** Dosya olmayan ya da olan her ay ve etkinlik satir olarak gorunur; acilmamis satira
  *  tiklaninca dosya acilir ve ayrinti gelir; yeni dosya dugmesi elle acmayi da saglar. */
-export function FinanceClaims({ id }: { id: string | null }) {
+export type ClaimStage = "draft" | "sent" | "paid";
+const STAGE_SECTION = { draft: "claims", sent: "sent", paid: "paid" } as const;
+
+/** Asama seridindeki yer: dosyada (acilmamis ya da hazirlanan), SEB'de/imzada, iade geldi. */
+function inStage(c: ClaimSlot, stage: ClaimStage): boolean {
+  if (stage === "draft") return c.claim_id === null || c.status === "draft";
+  if (stage === "sent") return c.status === "sent" || c.status === "office_approved";
+  return c.status === "paid";
+}
+
+/** Asamada ve secili donemde mi; liste ve asama seridindeki sayilar ayni kurali kullanir. */
+export function slotVisible(c: ClaimSlot, stage: ClaimStage, period: FinancePeriod | null): boolean {
+  if (!inStage(c, stage)) return false;
+  if (c.kind === "monthly" && c.month !== null && period !== null) {
+    const lastDay = new Date(`${c.month}T12:00:00`);
+    lastDay.setMonth(lastDay.getMonth() + 1, 0);
+    return c.month <= period.to && lastDay.toLocaleDateString("en-CA") >= period.from;
+  }
+  return inFinancePeriod(c.event_date, period);
+}
+
+const STAGE_EMPTY: Record<ClaimStage, string> = {
+  draft: "Hazırlanan dosya yok.", sent: "SEB'de bekleyen dosya yok.", paid: "İadesi gelen dosya yok.",
+};
+
+export function FinanceClaims({ id, stage = "draft" }: { id: string | null; stage?: ClaimStage }) {
   const L = useLookup();
   const q = useClaimSlots();
   const w = useClaimWrite();
@@ -50,25 +75,17 @@ export function FinanceClaims({ id }: { id: string | null }) {
       onError: (x) => toast({ text: errorText(x), error: true }),
     });
   };
-  const rows = (q.data ?? []).filter((c) => {
-    if (c.claim_id === id && id !== null) return true;
-    if (c.kind === "monthly" && c.month !== null && period !== null) {
-      const lastDay = new Date(`${c.month}T12:00:00`);
-      lastDay.setMonth(lastDay.getMonth() + 1, 0);
-      return c.month <= period.to && lastDay.toLocaleDateString("en-CA") >= period.from;
-    }
-    return inFinancePeriod(c.event_date, period);
-  });
+  const rows = (q.data ?? []).filter((c) => (c.claim_id === id && id !== null) || slotVisible(c, stage, period));
   const selectedId = id ?? rows.find((c) => c.claim_id !== null)?.claim_id ?? null;
   return (
     <div className={p.claimsLayout}>
       <div className={s.panel}>
         <div className={s.ph}>
           <h2>İade dosyaları</h2><span className={s.grow} />
-          {canWrite && <Button size="sm" onClick={() => setCreating(true)}>Yeni dosya</Button>}
+          {canWrite && stage === "draft" && <Button size="sm" onClick={() => setCreating(true)}>Yeni dosya</Button>}
         </div>
         {q.error !== null ? <div role="alert" className={s.empty}>{errorText(q.error)}</div> : q.data === undefined ? <Loading /> : rows.length === 0 ? (
-          <div className={s.empty}>{(q.data?.length ?? 0) > 0 ? "Seçili dönemde iade dosyası yok."
+          <div className={s.empty}>{(q.data?.length ?? 0) > 0 ? `${STAGE_EMPTY[stage]} Dönem seçimini de kontrol et.`
             : "Henüz SEB fonlu onaylı fatura yok. İlk fatura onaylanınca ayın ve etkinliğin satırı burada görünür."}</div>
         ) : (
             <div className={s.list}>
@@ -77,7 +94,7 @@ export function FinanceClaims({ id }: { id: string | null }) {
                 const meta = `${c.kind === "monthly" ? "Aylık" : "Etkinlik bazlı"} · ${c.invoice_count} fatura`;
                 if (c.claim_id !== null) {
                   return (
-                    <Link key={c.claim_id} href={fin("claims", c.claim_id)} className={cx(s.row, s.rInv, p.fileRow)}
+                    <Link key={c.claim_id} href={fin(STAGE_SECTION[stage], c.claim_id)} className={cx(s.row, s.rInv, p.fileRow)}
                       aria-current={c.claim_id === selectedId ? "page" : undefined}>
                       <span className={s.t}><b>{title}</b><span>{meta}</span></span>
                       {c.status !== null && <StatusTag {...CLAIM_STATUS[c.status]} />}
@@ -235,7 +252,7 @@ function ClaimPanel({ id }: { id: string }) {
               </div>
             )}
             {invoices.map((r) => (
-              <Link key={r.id} href={fin("invoices", r.id)} className={cx(s.row, s.rInv)}>
+              <Link key={r.id} href={fin("approved", r.id)} className={cx(s.row, s.rInv)}>
                 <span className={s.t}>
                   <b>{L.user(r.submitted_by)?.name ?? "?"} · {r.first_item ?? "Fatura"}{r.item_count > 1 ? ` +${r.item_count - 1}` : ""}</b>
                   <span>{formatDay(r.purchased_on)}{r.event_titles.length > 0 ? ` · ${r.event_titles.join(", ")}` : ""}</span>
@@ -267,7 +284,10 @@ function ClaimPanel({ id }: { id: string }) {
       )}
       <div className={p.claimFooter}>
         <a className={cx(ui.btn, ui["v-primary"], ui["z-sm"])} href={`/api/finance/claims/${c.id}/xlsx`}>Excel çıktısı al</a>
-        <Link className={cx(ui.btn, ui["v-default"], ui["z-sm"])} href={`${fin("templates")}?claim=${encodeURIComponent(c.id)}`}>Mail taslağı</Link>
+        <Link className={cx(ui.btn, ui["v-default"], ui["z-sm"])} href={`${fin("templates")}?claim=${encodeURIComponent(c.id)}`}>Mail hazırla</Link>
+        {c.status === "paid" && people.some((x) => x.user_id !== null) && (
+          <Link className={cx(ui.btn, ui["v-default"], ui["z-sm"])} href={`${fin("money")}#payouts`}>Üyelere öde</Link>
+        )}
         <span className={s.grow} />
         {canWrite && prev !== undefined && <Button size="sm" variant="ghost" disabled={w.isPending} onClick={() => go(prev)}>Bir adım geri</Button>}
       </div>

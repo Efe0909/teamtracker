@@ -1,4 +1,4 @@
-// Fatura onayi (spec/81 §6): kuyruk + ayrinti. Ayrinti Faturalarim'da da
+// Fatura onayi (spec/81 §6): kuyruk + ayrinti (Faturalar ve SEB'in ilk iki asamasi). Ayrinti Faturalarim'da da
 // kullanilir; gonderen duzeltir/geri ceker, `review_purchases` karar verir.
 
 import { useState } from "react";
@@ -15,32 +15,34 @@ import { Button, cx, Link, Loading, Segmented, ui, useToast } from "../../ui/ui"
 import { fin, formatDay, INVOICE_STATUS, StatusTag } from "./Finance";
 import s from "./fin.module.css";
 
-type Filter = "pending" | "changes_requested" | "approved" | "all";
+type Filter = "pending" | "changes_requested" | "all";
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "pending", label: "Bekleyen" },
   { value: "changes_requested", label: "Düzeltmede" },
-  { value: "approved", label: "Onaylı" },
   { value: "all", label: "Tümü" },
 ];
 
-export function FinanceInvoices({ id }: { id: string | null }) {
+/** Asama seridinin ilk iki adimi: "pending" onay kuyrugu (duzeltmede ve tumu de buradan),
+ *  "approved" onayli faturalar; dosyasiz SEB faturasi etiketlenir. */
+export function FinanceInvoices({ id, stage }: { id: string | null; stage: "pending" | "approved" }) {
   const L = useLookup();
   const [filter, setFilter] = useState<Filter>("pending");
-  const q = useInvoices(filter === "all" ? {} : { status: filter });
+  const q = useInvoices(stage === "approved" ? { status: "approved" } : filter === "all" ? {} : { status: filter });
+  const section = stage === "approved" ? "approved" : "invoices";
   return (
     <div className={s.split}>
       <div className={s.panel}>
         <div className={s.ph}>
-          <h2>Gelen faturalar</h2>
+          <h2>{stage === "approved" ? "Onaylanan faturalar" : "Gelen faturalar"}</h2>
           <span className={s.grow} />
-          <Segmented<Filter> label="Fatura durumu" value={filter} onChange={setFilter} options={FILTERS} />
+          {stage === "pending" && <Segmented<Filter> label="Fatura durumu" value={filter} onChange={setFilter} options={FILTERS} />}
         </div>
         {q.data === undefined ? <Loading /> : q.data.length === 0 ? (
           <div className={s.empty}>Bu durumda fatura yok.</div>
         ) : (
           <div className={s.list}>
             {q.data.map((r) => (
-              <Link key={r.id} href={fin("invoices", r.id)} className={cx(s.row, s.rInv)} aria-current={r.id === id ? "page" : undefined}>
+              <Link key={r.id} href={fin(section, r.id)} className={cx(s.row, s.rInv)} aria-current={r.id === id ? "page" : undefined}>
                 <span className={s.t}>
                   <b>{L.user(r.submitted_by)?.name ?? (r.paid_by === "club" ? "Kulüp kasası" : "?")} · {r.first_item ?? "Fatura"}{r.item_count > 1 ? ` +${r.item_count - 1}` : ""}</b>
                   <span>
@@ -50,7 +52,10 @@ export function FinanceInvoices({ id }: { id: string | null }) {
                     {r.paid_by === "club" ? " · kasadan" : ""}
                   </span>
                 </span>
-                <StatusTag {...INVOICE_STATUS[r.status]} />
+                {/* Satirda fonlama yok: dosyasiz genel kasa faturasi da olabilir, "dosyasiz" denmez. */}
+                {stage === "approved" && r.claim_id !== null
+                  ? <StatusTag label="Dosyada" tone={s.tAcc ?? ""} />
+                  : <StatusTag {...INVOICE_STATUS[r.status]} />}
                 <span className={s.num}>{money(r.total_try)}</span>
               </Link>
             ))}

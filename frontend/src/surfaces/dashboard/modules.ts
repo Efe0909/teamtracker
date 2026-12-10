@@ -45,8 +45,8 @@ export const MODULES: readonly AppModule[] = [
     widget: { key: "events", label: "Etkinlik takvimi" },
   },
   {
-    route: { name: "finance", section: "home", id: null }, icon: "wallet", label: "Maliye", match: ["finance"],
-    title: "Maliye", desc: "Faturalar, SEB iadeleri, kasa defteri, bütçe ve satın alımlar.", defaultOn: true,
+    route: { name: "finance", section: "invoices", id: null }, icon: "wallet", label: "Maliye", match: ["finance"],
+    title: "Maliye", desc: "Satın alımlar, faturalar ve SEB iadeleri, kasa ve bütçe.", defaultOn: true,
   },
   {
     route: { name: "teams" }, icon: "teams", label: "Takımlar", match: ["teams"],
