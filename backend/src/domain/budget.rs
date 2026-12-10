@@ -186,6 +186,44 @@ pub(crate) async fn budget(st: &AppState, me: &crate::models::user::User, q: Bud
     Ok(BudgetView { rows: budget_rows(st, id).await?, period: Some(period), can_write })
 }
 
+// --- herkese acik toplamlar (Kasa ve Butce, maliye disi) --------------------------------
+
+#[derive(Serialize)]
+pub struct CategoryTotal {
+    /// Bos: kategorisiz.
+    category_id: Option<Uuid>,
+    planned: f64,
+    spent: f64,
+    committed: f64,
+}
+
+/// Maliye yetkisi olmayanin gordugu tek sey (Efe, 2026-12-10: "yalniz toplamlar ve
+/// butce"): kasa bakiyesi, SEB alacagi, bugunku donemin kategori toplamlari. Defter
+/// satiri, kisi, uye borcu, etkinlik kirilimi ve not YOK — bilerek dar bir sekil.
+#[derive(Serialize)]
+pub struct Overview {
+    cash_balance: f64,
+    seb_receivable: f64,
+    period: Option<Period>,
+    categories: Vec<CategoryTotal>,
+}
+
+pub(crate) async fn overview(st: &AppState, _me: &crate::models::user::User) -> Result<Overview> {
+    let cash_balance = crate::db::finance::read_cash_balance(&st.pool).await?;
+    let (seb_receivable, _) = crate::db::finance::read_seb_receivable(&st.pool).await?;
+    let Some(id) = db::find_current_period(&st.pool, today()).await? else {
+        return Ok(Overview { cash_balance, seb_receivable, period: None, categories: Vec::new() });
+    };
+    let mut by: BTreeMap<Option<Uuid>, CategoryTotal> = BTreeMap::new();
+    for r in budget_rows(st, id).await? {
+        let t = by.entry(r.category_id).or_insert(CategoryTotal { category_id: r.category_id, planned: 0.0, spent: 0.0, committed: 0.0 });
+        t.planned += r.planned;
+        t.spent += r.spent;
+        t.committed += r.committed;
+    }
+    Ok(Overview { cash_balance, seb_receivable, period: Some(period_one(st, id).await?), categories: by.into_values().collect() })
+}
+
 #[derive(Deserialize)]
 pub struct LineIn {
     period_id: Uuid,

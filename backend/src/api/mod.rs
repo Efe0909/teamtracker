@@ -136,6 +136,7 @@ pub fn router() -> Router<AppState> {
         .route("/api/finance/wall", get(purchasing::wall))
         .route("/api/finance/vendors", get(purchasing::vendors).post(purchasing::create_vendor))
         .route("/api/finance/vendors/{id}", get(purchasing::vendor).patch(purchasing::patch_vendor))
+        .route("/api/finance/overview", get(budget::overview))
         .route("/api/finance/periods", get(budget::periods).post(budget::create_period))
         .route("/api/finance/periods/{id}", patch(budget::patch_period).delete(budget::delete_period))
         .route("/api/finance/budget", get(budget::budget).put(budget::put_line))

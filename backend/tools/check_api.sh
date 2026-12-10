@@ -973,6 +973,11 @@ C=$(w n PATCH "$NT" "/api/finance/claims/$CLM" '{"status":"paid","received_amoun
 ok "$(jq -r '"\(.claim.status) \(.claim.seb_total) \(.people[0].amount)"' <<<"$C")" "paid 400.0 400.0" "iade geldi"
 S=$(g n /api/finance/summary)
 ok "$(jq -r '"\(.cash_balance) \(.seb_receivable) \(.member_debts[0].payable)"' <<<"$S")" "160.0 0.0 400.0" "kasa +400, alacak kapandi, uyeye odenebilir"
+# Kasa ve Butce, maliye disi: yalniz toplamlar; defter ve ozet kapali kalir.
+O=$(g c2 /api/finance/overview)
+ok "$(jq -r '"\(.cash_balance) \(.seb_receivable) \(keys|join(","))"' <<<"$O")" "160.0 0.0 cash_balance,categories,period,seb_receivable" "maliye disi yalniz toplamlari gorur"
+ok "$(code -b "$J/c2" "$B/api/finance/ledger")" 403 "maliye disi defteri goremez"
+ok "$(code -b "$J/c2" "$B/api/finance/summary")" 403 "maliye disi ozeti goremez (uye borclari)"
 ok "$(DB "update ledger_entries set description='x' where kind='seb_refund'" 2>&1 | grep -c '^ERROR: *ledger_immutable')" 1 "defter degismez"
 PAY=$(DB "select id from ledger_entries where kind='member_payout'")
 ok "$(w n POST "$NT" "/api/finance/ledger/$PAY/reverse" '{}' | jq -r '"\(.balance) \(.entries[0].kind)"')" "400.0 reversal" "ters kayit"

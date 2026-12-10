@@ -8,7 +8,7 @@ use crate::{
     state::AppState,
 };
 
-pub(crate) use crate::domain::budget::{AnalysisQuery, BudgetQuery, BudgetView, LineIn, Period, PeriodIn};
+pub(crate) use crate::domain::budget::{AnalysisQuery, BudgetQuery, BudgetView, LineIn, Overview, Period, PeriodIn};
 
 fn xlsx_response(bytes: Vec<u8>, name: &str) -> Response {
     (
@@ -19,6 +19,10 @@ fn xlsx_response(bytes: Vec<u8>, name: &str) -> Response {
         ],
         bytes,
     ).into_response()
+}
+
+pub async fn overview(State(st): State<AppState>, CurrentUser(me): CurrentUser) -> Result<Json<Overview>> {
+    budget::overview(&st, &me).await.map(Json)
 }
 
 pub async fn periods(State(st): State<AppState>, CurrentUser(me): CurrentUser) -> Result<Json<Vec<Period>>> {
