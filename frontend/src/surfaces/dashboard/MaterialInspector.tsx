@@ -88,14 +88,15 @@ export function MaterialInspector({ id, onEdit }: { id: string; onEdit: () => vo
         </Link>)}</div>}
       </div>
       <div className={p.claimFooter}>
-        {!m.purchased && !m.owned && L.can("review_purchases") && <Button size="sm" variant="primary" disabled={busy || m.state !== 3}
+        {/* Surecin 4. adimi: fatura kalemin altindan yuklenir; onay kalemi satin alindi yapar. */}
+        {!m.owned && !m.sponsor_chosen && (m.state === 3
+          ? <Link href={`${fin("new")}?material=${encodeURIComponent(id)}`} className={cx(ui.btn, ui["v-primary"], ui["z-sm"])}>Faturaya bağla</Link>
+          : <Button size="sm" disabled title="Önce kalem onaylanmalı">Faturaya bağla</Button>)}
+        {!m.purchased && !m.owned && L.can("review_purchases") && <Button size="sm" disabled={busy || m.state !== 3}
           onClick={() => purchase.mutate({ op: "purchased", id, purchased: true }, { onError: fail })}>Satın alındı</Button>}
         {!m.owned && canEdit && <Button size="sm" disabled={busy || m.state !== 3}
           onClick={() => write.mutate(eventOps.material(id, { delivered: !m.delivered }), { onError: fail })}>
           {m.delivered ? "Teslimi geri al" : "Teslim edildi"}</Button>}
-        {!m.owned && !m.sponsor_chosen && (m.state === 3
-          ? <Link href={`${fin("new")}?material=${encodeURIComponent(id)}`} className={cx(ui.btn, ui["v-default"], ui["z-sm"])}>Faturaya bağla</Link>
-          : <Button size="sm" disabled title="Önce kalem onaylanmalı">Faturaya bağla</Button>)}
       </div>
     </aside>
   );
