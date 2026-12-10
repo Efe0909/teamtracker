@@ -34,6 +34,7 @@ import type {
   ClaimRow,
   ClaimSlot,
   ClaimStatus,
+  FinanceOverview,
   FinanceSummary,
   FxQuote,
   InvoiceIn,
@@ -1027,6 +1028,12 @@ function afterFinance(qc: QueryClient) {
 
 export function useFinanceSummary() {
   return useQuery({ queryKey: financeKeys.summary, queryFn: () => request<FinanceSummary>("GET", "/api/finance/summary") });
+}
+
+/** Maliye disi Kasa ve Butce: yalniz toplamlar (defter, kisi, borc yok). */
+export function useFinanceOverview(enabled: boolean) {
+  return useQuery({ queryKey: [...financeKeys.all, "overview"] as const, enabled,
+    queryFn: () => request<FinanceOverview>("GET", "/api/finance/overview") });
 }
 
 export function useInvoices(q: { status?: string; mine?: boolean }) {

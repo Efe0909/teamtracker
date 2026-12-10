@@ -514,6 +514,26 @@ create table budget_lines (
 
 ## 10. Ekranlar ve rotalar (dashboard)
 
+**2026-12-10 sadeleştirme (Efe):** 12 sekme üç sayfaya indi, satın alım sürecinin
+sırasıyla:
+
+1. **Satın alımlar** (ihtiyaç → tedarikçi → satın alma → faturayı kaleme bağlama):
+   `/finance/materials` (Liste), `/finance/wall` (Pano), `/finance/vendors`. Kalem
+   panelinde "Faturaya bağla" birincil düğme.
+2. **Faturalar ve SEB** (onay → dosyada gruplama → mail → SEB/imza → iade): aşama şeridi
+   `/finance/invoices` (Onay bekleyen) → `/finance/approved` → `/finance/claims` (Dosyada)
+   → `/finance/sent` (SEB'de / imzada) → `/finance/paid` (İade geldi; "Üyelere öde"
+   Kasa ve Bütçe'ye götürür). Yanında `/finance/mine` ve `/finance/templates` (dosyadan
+   "Mail hazırla"). Eski Genel'in "bekleyen işler"i şeridin altında.
+3. **Kasa ve Bütçe** `/finance/money`: Genel'in kutucukları, üyelere ödenecekler + "Öde",
+   yaklaşan ödemeler, defter, tekrarlayan giderler, dönem bütçesi, analiz.
+
+Genel kalktı; `/finance`, `/finance/ledger|budget|analysis|recurring` yeni adrese
+yazılır. Maliye dışı: Faturalarım + yalnız toplamlı Kasa ve Bütçe (`GET
+/api/finance/overview`: kasa bakiyesi, SEB alacağı, dönemin kategori toplamları; defter
+satırı, kişi, üye borcu yok). Basit kipte yalnız Faturalarım, sekme çubuğu yok. Aylık
+SEB dosyası onayla kendiliğinden açılmaya devam eder. Aşağıdaki tablo ilk tasarımdır.
+
 | Rota | Ekran | Görür |
 |---|---|---|
 | `/finance` | Genel: net durum bandı, yaklaşan ödemeler (30 gün), bekleyen işler, dönem bütçesi | maliye |
