@@ -19,10 +19,10 @@ import { useAdvanced } from "../../lib/uiMode";
 import { Icon } from "../../ui/icons";
 import { cx, Link, Loading, Picker, Segmented, ui, useToast } from "../../ui/ui";
 import d from "./dashboard.module.css";
-import { FinanceClaims } from "./FinanceClaims";
+import { FinanceClaims, slotVisible, type ClaimStage } from "./FinanceClaims";
 import { FinanceInvoices, InvoiceDetail } from "./FinanceInvoices";
 import { FinanceMoney, MoneyOverview } from "./FinanceMoney";
-import { FinancePeriodContext } from "./FinancePeriod";
+import { FinancePeriodContext, useFinancePeriod } from "./FinancePeriod";
 import p from "./financePages.module.css";
 import { FinanceMaterials, FinanceVendors, FinanceWall } from "./FinancePurchasing";
 import { FinanceTemplates } from "./FinanceTemplates";
@@ -201,15 +201,15 @@ const STAGES: FinanceSection[] = ["invoices", "approved", "claims", "sent", "pai
 function FlowNav({ section }: { section: FinanceSection }) {
   const summary = useFinanceSummary();
   const slots = useClaimSlots();
+  const period = useFinancePeriod();
   const active = section === "edit" || section === "new" ? "invoices" : section;
   const nav = useScrollSelected(active);
-  const count = (st: (c: { claim_id: string | null; status: ClaimStatus | null }) => boolean) =>
-    (slots.data ?? []).filter(st).length;
+  const count = (stage: ClaimStage) => (slots.data ?? []).filter((c) => slotVisible(c, stage, period)).length;
   const counts: Partial<Record<FinanceSection, number>> = {
     invoices: summary.data?.pending_invoices ?? 0,
     approved: summary.data?.unclaimed ?? 0,
-    claims: count((c) => c.claim_id === null || c.status === "draft"),
-    sent: count((c) => c.status === "sent" || c.status === "office_approved"),
+    claims: count("draft"),
+    sent: count("sent"),
   };
   return (
     <nav ref={nav} className={s.subnav} aria-label="Fatura ve iade aşamaları">

@@ -4,7 +4,7 @@
 import { useState } from "react";
 import { errorText } from "../../api/client";
 import { useClaim, useClaimSlots, useClaimWrite, useEvents } from "../../api/hooks";
-import type { ClaimRow, ClaimSlot, ClaimStatus } from "../../api/types";
+import type { ClaimRow, ClaimSlot, ClaimStatus, FinancePeriod } from "../../api/types";
 import { useLookup } from "../../lib/lookup";
 import { money, parseAmount } from "../../lib/money";
 import { navigate } from "../../lib/router";
@@ -32,7 +32,7 @@ export function claimTitle(c: Pick<ClaimRow, "kind" | "event_title" | "month">):
 
 /** Dosya olmayan ya da olan her ay ve etkinlik satir olarak gorunur; acilmamis satira
  *  tiklaninca dosya acilir ve ayrinti gelir; yeni dosya dugmesi elle acmayi da saglar. */
-type ClaimStage = "draft" | "sent" | "paid";
+export type ClaimStage = "draft" | "sent" | "paid";
 const STAGE_SECTION = { draft: "claims", sent: "sent", paid: "paid" } as const;
 
 /** Asama seridindeki yer: dosyada (acilmamis ya da hazirlanan), SEB'de/imzada, iade geldi. */
@@ -40,6 +40,17 @@ function inStage(c: ClaimSlot, stage: ClaimStage): boolean {
   if (stage === "draft") return c.claim_id === null || c.status === "draft";
   if (stage === "sent") return c.status === "sent" || c.status === "office_approved";
   return c.status === "paid";
+}
+
+/** Asamada ve secili donemde mi; liste ve asama seridindeki sayilar ayni kurali kullanir. */
+export function slotVisible(c: ClaimSlot, stage: ClaimStage, period: FinancePeriod | null): boolean {
+  if (!inStage(c, stage)) return false;
+  if (c.kind === "monthly" && c.month !== null && period !== null) {
+    const lastDay = new Date(`${c.month}T12:00:00`);
+    lastDay.setMonth(lastDay.getMonth() + 1, 0);
+    return c.month <= period.to && lastDay.toLocaleDateString("en-CA") >= period.from;
+  }
+  return inFinancePeriod(c.event_date, period);
 }
 
 const STAGE_EMPTY: Record<ClaimStage, string> = {
@@ -64,16 +75,7 @@ export function FinanceClaims({ id, stage = "draft" }: { id: string | null; stag
       onError: (x) => toast({ text: errorText(x), error: true }),
     });
   };
-  const rows = (q.data ?? []).filter((c) => {
-    if (c.claim_id === id && id !== null) return true;
-    if (!inStage(c, stage)) return false;
-    if (c.kind === "monthly" && c.month !== null && period !== null) {
-      const lastDay = new Date(`${c.month}T12:00:00`);
-      lastDay.setMonth(lastDay.getMonth() + 1, 0);
-      return c.month <= period.to && lastDay.toLocaleDateString("en-CA") >= period.from;
-    }
-    return inFinancePeriod(c.event_date, period);
-  });
+  const rows = (q.data ?? []).filter((c) => (c.claim_id === id && id !== null) || slotVisible(c, stage, period));
   const selectedId = id ?? rows.find((c) => c.claim_id !== null)?.claim_id ?? null;
   return (
     <div className={p.claimsLayout}>
