@@ -5,9 +5,12 @@ import { afterEach, expect, it, vi } from "vitest";
 import { financeKeys } from "../../api/hooks";
 import type { Attachment, ClaimDetail, ClaimSlot, InvoiceView, MailTemplate, Meta } from "../../api/types";
 import { LookupProvider } from "../../lib/lookup";
+import { UiModeProvider } from "../../lib/uiMode";
+import { Finance } from "./Finance";
 import { FinanceClaims } from "./FinanceClaims";
 import { InvoiceDetail } from "./FinanceInvoices";
 import { FinanceTemplates, TemplatePreview } from "./FinanceTemplates";
+import { href, parse, type FinanceSection } from "./routes";
 
 // PDF motorunun tarayici/canvas yolu ayrica gercek dosyayla denetlenir.
 vi.mock("../../features/media/PdfThumbnail", () => ({
@@ -92,7 +95,53 @@ it("shows received claims as payable to members without claiming members have be
   expect(await screen.findByText("Ödenebilir")).toBeTruthy();
   expect(screen.getByText("Kasaya girdi")).toBeTruthy();
   expect(screen.queryByText("Ödendi")).toBeNull();
-  expect(screen.getByRole("link", { name: "Mail taslağı" }).getAttribute("href")).toBe("/finance/templates?claim=claim-1");
+  expect(screen.getByRole("link", { name: "Mail hazırla" }).getAttribute("href")).toBe("/finance/templates?claim=claim-1");
+  expect(screen.getByRole("link", { name: "Üyelere öde" }).getAttribute("href")).toBe("/finance/money#payouts");
+});
+
+it("folds old finance sections into the three pages", () => {
+  const at = (path: string) => parse(new URL(path, "http://dashboard.localhost"));
+  for (const old of ["/finance", "/finance/invoices"]) expect(at(old)).toEqual({ name: "finance", section: "invoices", id: null });
+  for (const old of ["/finance/ledger", "/finance/budget", "/finance/analysis", "/finance/recurring", "/finance/money"]) {
+    expect(at(old)).toEqual({ name: "finance", section: "money", id: null });
+  }
+  expect(at("/finance/paid/claim-1")).toEqual({ name: "finance", section: "paid", id: "claim-1" });
+  expect(href({ name: "finance", section: "paid", id: "claim-1" })).toBe("/finance/paid/claim-1");
+});
+
+function asMember(mode: "simple" | "advanced", path: string, section: FinanceSection) {
+  window.history.replaceState(null, "", path);
+  const seen: string[] = [];
+  const meta: Meta = {
+    me: { id: "member", is_admin: false, scopes: [], team_ids: [], profile_complete: true, favorite_nodes: [] },
+    users: [], teams: [], pillars: [], nodes: [],
+  };
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    seen.push(url);
+    const body = url === "/api/finance/overview" ? { cash_balance: 160, seb_receivable: 0, period: null, categories: [] } : [];
+    return { ok: true, status: 200, json: async () => body };
+  }));
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
+  render(<QueryClientProvider client={client}><LookupProvider meta={meta}><UiModeProvider mode={mode}>
+    <Finance section={section} id={null} />
+  </UiModeProvider></LookupProvider></QueryClientProvider>);
+  return seen;
+}
+
+it("shows members only their invoices in simple mode, with no page tabs", async () => {
+  const seen = asMember("simple", "/finance/money", "money");
+  expect(await screen.findByRole("heading", { name: "Faturalarım", level: 2 })).toBeTruthy();
+  expect(screen.queryByRole("tablist")).toBeNull();
+  await waitFor(() => expect(window.location.pathname).toBe("/finance/mine"));
+  expect(seen.some((u) => u.includes("/overview") || u.includes("/summary") || u.includes("/ledger"))).toBe(false);
+});
+
+it("shows members totals only on Kasa ve Bütçe in advanced mode", async () => {
+  const seen = asMember("advanced", "/finance/money", "money");
+  expect(await screen.findByText("₺160,00")).toBeTruthy();
+  expect(screen.getByRole("tab", { name: "Faturalarım" })).toBeTruthy();
+  expect(screen.queryByRole("tab", { name: "Satın alımlar" })).toBeNull();
+  expect(seen.filter((u) => u.startsWith("/api/finance/")).every((u) => u === "/api/finance/overview")).toBe(true);
 });
 
 const invoicePdf: Attachment = { id: "invoice-pdf", mime: "application/pdf", kind: "document", byte_size: 1200,
