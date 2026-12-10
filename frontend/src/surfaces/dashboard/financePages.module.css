@@ -10,6 +10,19 @@
   width: 230px;
   max-width: 52vw;
 }
+/* Faturalar ve SEB: asama seridinin altinda eski Genel'in "bekleyen isler"i. */
+.pendingWork {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--s-2) var(--s-4);
+  margin: var(--s-2) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+.pendingWork a {
+  color: var(--warn-text);
+}
 .materialsLayout {
   display: grid;
   grid-template-columns: minmax(0, 1.65fr) minmax(320px, 1fr);
