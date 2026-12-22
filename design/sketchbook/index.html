@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="tr" data-theme="light">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EkipTakip · Eskiz defteri</title><link rel="icon" href="data:,">
+  <link rel="stylesheet" href="sketchbook.css">
+  <script src="allocator.js" defer></script><script src="sketchbook.js" defer></script>
+</head>
+<body>
+  <div class="notebook-bar">
+    <a href="README.md" class="notebook-title">EkipTakip <span>eskiz defteri / 13.10.2026</span></a>
+    <div class="preview-tools"><span class="sample-note">Örnek veri · uygulama değişmedi</span><button id="device-toggle" class="control small" aria-pressed="false">Mobil önizleme</button><button id="theme-toggle" class="control small" aria-pressed="false">Koyu tema</button></div>
+  </div>
+  <div id="product" class="product">
+    <aside class="sidebar">
+      <a class="brand" href="#tasks"><span class="brand-mark">E</span><span>EkipTakip<small>Birlikte, daha düzenli.</small></span></a>
+      <button class="search-trigger" data-action="search"><span>Ara veya git</span><kbd>⌘ K</kbd></button>
+      <div class="nav-caption">ÇALIŞMA ALANI</div>
+      <nav id="navigation" aria-label="Eskiz sayfaları"></nav>
+      <div class="sidebar-bottom"><a class="account" href="#profile"><span class="avatar">D</span><span><strong>Deniz Yılmaz</strong><small>Profil ve tercihler</small></span><span>›</span></a><a href="01-product-review.md" class="design-link">Tasarım notlarını oku ↗</a></div>
+    </aside>
+    <div class="workspace">
+      <header class="mobile-header"><a href="#tasks" class="brand-mobile">EkipTakip</a><button class="control" data-action="search" aria-label="Ara">Ara</button><a href="#profile" class="avatar" aria-label="Profilim">D</a></header>
+      <main id="main" tabindex="-1"></main>
+    </div>
+    <nav class="bottom-tabs" aria-label="Mobil gezinme"><a href="#tasks">Eylemler</a><a href="#team">Takımlar</a><button data-action="quick-create" aria-label="Oluştur">+</button><a href="#record">Sohbet</a><a href="#notifications">Bildirimler</a></nav>
+  </div>
+  <dialog id="overlay" aria-labelledby="overlay-title"><div id="overlay-content"></div></dialog>
+  <div id="floating-picker" popover="auto" role="dialog" aria-labelledby="popup-title"></div>
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+  <div class="notebook-footer">Bu sayfalar tasarım önerisidir. <a href="02-components.md">Bileşen sözleşmeleri</a> · <a href="06-data-model.md">Veri modeli</a> · <a href="VERIFICATION.md">Doğrulama</a></div>
+</body>
+</html>

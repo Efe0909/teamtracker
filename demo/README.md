@@ -17,8 +17,9 @@ demo/stack.sh seed          seed/        capture/                pdf/
 | `seed/` | Python replay of a lived-in club history **through the real API** (not `backend/seed.sql`) |
 | `capture/` | Playwright walkthrough: 24 chapters, one persona each, writes `shots/*.jpg` + `steps.json` |
 | `pdf/build.mjs` | Turns `steps.json` + `shots/` into a Scribe-style 16:9 PDF and a GitHub-readable `GUIDE.md` |
-| `guide/` | Generated guide (screenshots, PDF, Markdown). Committed on the `claude/demo` branch only |
+| `guide/` | Generated guide (screenshots, PDF, Markdown). Git-ignored |
 | `out/` | Logs, media, scratch output. Git-ignored |
+| `clean.sh` | Removes all generated files under `guide/` and `out/` |
 
 ## Requirements
 
@@ -44,6 +45,21 @@ The capture changes data (it creates records, an event, a team, a user…). Run
 `demo/stack.sh restore` before every capture so each run starts from the same snapshot.
 The PDF's unit tree, event types, locations and people come from the **clean snapshot**
 (`ekiptakip_demo_snap`), not from the working database. Override the connection with `SNAP_PSQL`.
+
+## Clean generated artifacts
+
+```bash
+demo/stack.sh down                     # stop writers before cleaning
+demo/clean.sh --dry-run                # list existing output directories
+demo/clean.sh                          # delete intermediate and final outputs
+```
+
+The cleanup works from any directory. It removes `demo/guide/` and `demo/out/`,
+including captures, screenshots, PDF/HTML/Markdown guides, logs, generated media
+and media snapshots. It preserves source files, dependencies, application build
+caches and databases. After cleaning media, rerun `demo/stack.sh seed` before
+capturing again. Output directories supplied through custom `--out` or `--dir`
+arguments must be cleaned separately.
 
 ## What the seed contains
 
