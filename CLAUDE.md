@@ -34,6 +34,8 @@ docker compose up -d && docker exec ekiptakip-db createdb -U ekiptakip ekiptakip
   `npm test` (vitest + testing-library, `frontend/src/**/*.test.tsx`),
   `backend/tools/local_test.sh` (JSON sözleşmesi yerelde: atılıp yıkılan DB + üç süreç;
   üçüncüsü `tools/openrouter_stub.py`'ye bağlı: LLM çağrı yolu gerçek anahtarsız sınanır).
+- Domain yazmaları `Result<Logged<T>>` döner (temel: teams; diğer alanlar kademeli); handler `api::common::emit` eder.
+  Olaylar servis kavramları/yama alanlarıdır (Entity şema aynası değil); commit sonrası `domain_events`e yazılır, 48 saat tutulup 12 saatte bir budanır. Sözleşme `spec/87-logged.md` §10.
 - LLM: model adı, parametre, limit, istem **DB'de** (Yönetim › Veri işleme ve LLM,
   spec/79 §11). Görev (koddaki sözleşme + istem) bir **profile** (model + parametre +
   limit) bağlı; manifestteki `suggest_model`/`decision_model` yalnız ilk açılıştaki profil. Her
