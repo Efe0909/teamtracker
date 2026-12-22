@@ -8,7 +8,7 @@ export default {
   title: "Yeni kayıt aç",
   persona: "Kaan Demir",
   role: "Etkinlik koordinatörü",
-  intro: "Atölye günü için ek prizler gerekiyor. Kaan bunu kayda dökerek sorumlusunu ve birimini belirliyor.",
+  intro: "Atölye günü için ek prizler gerekiyor. Kaan bunu kayda dökerek sorumlusunu ve konusunu belirliyor.",
 
   async run({ R, open }) {
     const { page } = await open("Kaan Demir");
@@ -17,7 +17,7 @@ export default {
     await R.step(page, {
       id: "yeni-kayit-ac",
       title: "Yeni kayıt düğmesine bas",
-      text: "Görevler'de ya da Panolar'da sağ üstteki **Yeni kayıt**'a tıkla. Her üye her birimde kayıt açabilir.",
+      text: "Görevler'de ya da Panolar'da sağ üstteki **Yeni kayıt**'a tıkla. Her üye her konuda kayıt açabilir.",
       target: btn(page, /Yeni kayıt/).first(),
       act: () => btn(page, /Yeni kayıt/).first().click(),
     });
@@ -32,12 +32,12 @@ export default {
       click: false,
     });
 
-    await page.getByLabel("Açıklama", { exact: true }).fill("Altı çalışma adasının her birine topraklı priz gerekiyor; mevcut stoktaki kablolar yetmiyor. Sayıyı netleştirip SEB'e ek talep olarak iletmeliyiz.");
+    await page.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Altı çalışma adasının her birine topraklı priz gerekiyor; mevcut stoktaki kablolar yetmiyor. Sayıyı netleştirip SEB'e ek talep olarak iletmeliyiz.");
     await R.step(page, {
       id: "yeni-kayit-aciklama",
       title: "Ne, neden, kim için?",
       text: "Açıklamaya işin **ne** olduğunu, **neden** gerektiğini ve **kimin** için olduğunu yaz. Kısa tutulursa kayıt açılmaz.",
-      target: page.getByLabel("Açıklama", { exact: true }),
+      target: page.getByRole("textbox", { name: "Açıklama", exact: true }),
       click: false,
     });
 
@@ -59,14 +59,14 @@ export default {
     await R.step(page, {
       id: "yeni-kayit-birim",
       title: "Kaydın ağaçtaki yerini seç",
-      text: "**Birim** kaydın hangi işe ait olduğunu söyler. Ağaç açılır; **Favoriler**'den hızlıca seçebilirsin.",
-      target: chip(page, "Birim"),
-      act: () => chip(page, "Birim").click(),
+      text: "**Konu** kaydın hangi işe ait olduğunu söyler. Ağaç açılır; **Favoriler**'den hızlıca seçebilirsin.",
+      target: chip(page, "Konu"),
+      act: () => chip(page, "Konu").click(),
     });
     await R.step(page, {
       id: "yeni-kayit-birim-sec",
       title: "Malzeme ve Kaynak Planlama",
-      text: "Bu iş malzemeyle ilgili: **Malzeme ve Kaynak Planlama**'yı seç. Sıfırdan aramak için kutuya birimin adını yaz.",
+      text: "Bu iş malzemeyle ilgili: **Malzeme ve Kaynak Planlama**'yı seç. Sıfırdan aramak için kutuya konunun adını yaz.",
       target: pop(page),
       click: false,
     });

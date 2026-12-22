@@ -12,7 +12,7 @@ import { join } from "node:path";
 const require = createRequire(import.meta.url);
 
 export function loadPlaywright() {
-  for (const p of ["playwright", join(execSync("npm root -g").toString().trim(), "playwright")]) {
+  for (const p of ["playwright", new URL("../out/tools/node_modules/playwright", import.meta.url).pathname, join(execSync("npm root -g").toString().trim(), "playwright")]) {
     try { return require(p); } catch { /* sonrakini dene */ }
   }
   throw new Error("playwright bulunamadi (npm i -g playwright)");
@@ -25,7 +25,7 @@ export const HOSTS = {
 };
 
 const PSQL = process.env.PSQL ?? "PGPASSWORD=ekiptakip psql -h 127.0.0.1 -U ekiptakip -d ekiptakip_demo";
-export const sql = (q) => execSync(`${PSQL} -X -q -t -A -c ${JSON.stringify(q)}`).toString().trim();
+export const sql = (q) => execSync(`${PSQL} -X -q -t -A`, { input: q }).toString().trim();
 const lit = (s) => `'${String(s).replace(/'/g, "''")}'`;
 export const userId = (name) => sql(`select id from users where name = ${lit(name)}`);
 

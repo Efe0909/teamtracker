@@ -27,12 +27,12 @@ export default {
 
     const d = dlg(page, "Yeni etkinlik");
     await d.getByPlaceholder("Örn. DC araba atölyesi").fill(NEW_EVENT);
-    await d.getByLabel("Açıklama").fill("Katılımcılar havya ile devre kartı lehimlemeyi öğrenip küçük bir LED devresi kuracak. Kontenjan 20 kişi.");
+    await d.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Katılımcılar havya ile devre kartı lehimlemeyi öğrenip küçük bir LED devresi kuracak. Kontenjan 20 kişi.");
     await R.step(page, {
       id: "yeni-etk-ad",
       title: "Adı ve açıklamayı yaz",
       text: "**Ad** en az 5, **Açıklama** en az 30 karakter olmalı. Açıklamada *ne yapılacağını, neden ve kimin için* olduğunu söyle; OTF ve duyurular bu metne dayanır.",
-      target: [d.getByPlaceholder("Örn. DC araba atölyesi"), d.getByLabel("Açıklama")],
+      target: [d.getByPlaceholder("Örn. DC araba atölyesi"), d.getByRole("textbox", { name: "Açıklama", exact: true })],
       click: false,
     });
 
@@ -60,15 +60,15 @@ export default {
 
     await R.step(page, {
       id: "yeni-etk-birim",
-      title: "Etkinliğin kaydı hangi birimde dursun?",
-      text: "**Birim**, etkinliğin kendi kaydının (sohbet + arşiv) açılacağı yeri seçer. Etkinlik işleri için genelde **Etkinlik Planlama** uygundur.",
-      target: chip(d, "Birim"),
-      act: () => chip(d, "Birim").click(),
+      title: "Etkinliğin kaydı hangi konuda dursun?",
+      text: "**Konu**, etkinliğin kendi kaydının (sohbet + arşiv) açılacağı yeri seçer. Etkinlik işleri için genelde **Etkinlik Planlama** uygundur.",
+      target: chip(d, "Konu"),
+      act: () => chip(d, "Konu").click(),
     });
     await R.step(page, {
       id: "yeni-etk-birim-sec",
       title: "Etkinlik Planlama'yı seç",
-      text: "Birim ağacı kayıtlardaki ağaçla aynı: favoriler üstte, aranabilir, dallar açılıp kapanır.",
+      text: "Konu ağacı kayıtlardaki ağaçla aynı: favoriler üstte, aranabilir, dallar açılıp kapanır.",
       target: opt(page, /^Etkinlik Planlama/).first(),
       act: () => opt(page, /^Etkinlik Planlama/).first().click(),
     });

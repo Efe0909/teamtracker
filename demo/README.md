@@ -15,7 +15,7 @@ demo/stack.sh seed          seed/        capture/                pdf/
 |---|---|
 | `stack.sh` | Brings up/tears down the demo stack (Postgres DB, Rust API, Vite) and snapshots/restores the seeded DB |
 | `seed/` | Python replay of a lived-in club history **through the real API** (not `backend/seed.sql`) |
-| `capture/` | Playwright walkthrough: 24 chapters, one persona each, writes `shots/*.jpg` + `steps.json` |
+| `capture/` | Playwright walkthrough: 28 chapters, one persona each, writes `shots/*.jpg` + `steps.json` |
 | `pdf/build.mjs` | Turns `steps.json` + `shots/` into a Scribe-style 16:9 PDF and a GitHub-readable `GUIDE.md` |
 | `guide/` | Generated guide (screenshots, PDF, Markdown). Committed on the `claude/demo` branch only |
 | `out/` | Logs, media, scratch output. Git-ignored |
@@ -25,7 +25,7 @@ demo/stack.sh seed          seed/        capture/                pdf/
 - PostgreSQL 16 reachable on `127.0.0.1:5432` with user/password `ekiptakip` (`docker compose up -d` works, so does a native install)
 - Rust toolchain (the API is built with `cargo build` on first use) and Node 20+ (`npm ci` runs in `frontend/` on first use)
 - Python 3 (standard library only; developed on 3.13), `psql`, `lsof`
-- Playwright with Chromium (`npm i -g playwright`); the scripts also look it up in the global `node_modules`
+- Playwright with Chromium: `npm install --prefix demo/out/tools playwright && demo/out/tools/node_modules/.bin/playwright install chromium`. Global installs also work.
 
 ## Run it
 
@@ -33,7 +33,7 @@ demo/stack.sh seed          seed/        capture/                pdf/
 demo/stack.sh seed                      # empty DB + seed + snapshot (API :8000)
 demo/stack.sh up                        # API :8000 + Vite :5173 (no-op if already running)
 
-node demo/capture/run.mjs               # all 24 chapters -> demo/guide/ (steps.json + shots/)
+node demo/capture/run.mjs               # all 28 chapters -> demo/guide/ (steps.json + shots/)
 node demo/capture/run.mjs --only gorevler,takimlar    # a few chapters -> demo/out/dev/
 
 node demo/pdf/build.mjs                 # demo/guide/EkipTakip-Rehber.pdf + GUIDE.md
@@ -42,14 +42,14 @@ node demo/pdf/build.mjs --no-pdf        # HTML only (fast); open demo/guide/pdf/
 
 The capture changes data (it creates records, an event, a team, a user…). Run
 `demo/stack.sh restore` before every capture so each run starts from the same snapshot.
-The PDF's unit tree, event types, locations and people come from the **clean snapshot**
+The PDF's unit tree, event types, locations, outcomes and people come from the **clean snapshot**
 (`ekiptakip_demo_snap`), not from the working database. Override the connection with `SNAP_PSQL`.
 
 ## What the seed contains
 
 - **People:** 9 active users plus one who left the club; one admin, five roles, branch grants
 - **Structure:** 5 teams, 2 pillars, and exactly one unit subtree (`Etkinlik`, below)
-- **Reference data:** 8 event types (with step/widget templates) and 6 event locations
+- **Reference data:** 8 event types (with step/widget templates), 6 event locations and 3 event outcomes
 - **History:** 41 records (open, pending, in progress, closed, cancelled), 45 actions, cards (pool, poll, meeting),
   ~120 chat messages with replies, mentions and image attachments
 - **Events:** 10 events spanning the whole lifecycle (done, cancelled, confirmed, planning, idea), timeline checkpoints,
@@ -123,3 +123,25 @@ event types and locations, table of contents with links, chapter dividers, tips 
 - The caption language is Turkish because the UI is Turkish; identifiers, file names and routes are English.
 - `ETF` / `SEB` are not expanded anywhere because the source brief did not define them; the one-line unit descriptions were written for the demo.
 - The Activity matrix and a few product strings use English month/day names; that is the product, not the guide.
+
+## Coverage after PR #63
+
+The baseline is [PR #63](https://github.com/Efe0909/teamtracker/pull/63). This update follows
+merged PRs #62, #65–#72 and #74, plus current main's material suggestion history and advanced profile settings.
+
+- Existing chapters use **Konu** selectors, Markdown textboxes, saved admin drafts and the nested **Etkinlik Yönetimi** lists.
+- Purchases cover the three-column board, detail, quantity/budget, phone offers, delivery, sponsor requests, list view, Excel and accepting/rejecting AI suggestions.
+- OTF uses reference outcome checkboxes and optional free text. The PDF and Markdown include the clean snapshot's outcome list.
+- New chapters: `markdown`, `notifications`, `realtime`, `llm`.
+- Quality questions now live on the `quality_gate` task page under **Veri işleme ve LLM**.
+
+`stack.sh` starts `backend/tools/openrouter_stub.py` on port 18101 and sets **only a stub key**.
+The seed selects stub models. Suggestions and cleaning use real application endpoints; no paid model is called.
+The demo captures mock suggestions (Servo motor, Havya istasyonu), not a claim about real model quality.
+Mail and push remain unavailable. The browser's display overrides do not enable those services.
+
+Some chapters depend on data created earlier: `kayit-sayfasi`, `isi-bitir`, `kartlar`, `markdown`
+and `realtime` need `yeni-kayit`; event-management chapters may need `yeni-etkinlik`.
+For a complete guide run all chapters in order after `restore`. `--only` does not run dependencies.
+A failed chapter makes capture exit nonzero; do not publish its partial guide.
+Generated artifacts remain in `demo/guide/` and are not included in this tooling change.

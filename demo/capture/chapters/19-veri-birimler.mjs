@@ -7,10 +7,10 @@ export const NEW_UNIT = "Sponsor ve Ödül Planı";
 
 export default {
   id: "veri-birimler",
-  title: "Veri yönetimi: birim ağacı",
+  title: "Veri yönetimi: konu ağacı",
   persona: "Kaan Demir",
   role: "Birim editörü",
-  intro: "Kayıtların hangi işe ait olduğunu söyleyen birim ağacı, Veri yönetimi'nde tutulur. Kaan Etkinlik dalının yapısına bakıyor ve yeni bir birim ekliyor.",
+  intro: "Kayıtların hangi işe ait olduğunu söyleyen konu ağacı, Veri yönetimi'nde tutulur. Kaan Etkinlik dalının yapısına bakıyor ve yeni bir konu ekliyor.",
 
   async run({ R, open }) {
     // Agac uzun: tum dal tek goruntude gorunsun.
@@ -30,8 +30,8 @@ export default {
     await R.step(page, {
       ...clip,
       id: "veri-kokler",
-      title: "Üç kök liste",
-      text: "**Birimler** serbest bir ağaçtır (türünü ve yapısını sen seçersin). **Etkinlik Türleri** ve **Etkinlik Yerleri** yönetilen listelerdir. Kökler koddan gelir (kilit simgesi), yalnız adları ve açıklamaları değişir. Her değişiklik anında uygulanır.",
+      title: "İki kök, ortak listeler",
+      text: "**Birimler** serbest bir ağaçtır (türünü ve yapısını sen seçersin). **Etkinlik Yönetimi** altında **Etkinlik Türleri**, **Etkinlik Yerleri** ve **Etkinlik Kazanımları** bulunur. Koddan gelen adlar kilitlidir; açıklamaları düzenlenebilir. Her değişiklik anında uygulanır.",
       target: [cls(page, "treeBar"), page.locator('[class*="tnode"]').first().locator("xpath=..")],
       click: false,
     });
@@ -52,7 +52,7 @@ export default {
       ...clip,
       id: "veri-agac",
       title: "Etkinlik dalı: hücre → makine → görev/adım",
-      text: "Her düğümün yanında **türü** yazar: **Cell** (ana hücre), **Makine** (iş kolu), **Görev** ve **Adım**. Altındaki satır kısa **açıklamadır**. Sağdaki sayı alt düğüm sayısı; renkli bağlantılar o birimde çalışan **takımlardır**.",
+      text: "Her düğümün yanında **türü** yazar: **Cell** (ana hücre), **Makine** (iş kolu), **Görev** ve **Adım**. Altındaki satır kısa **açıklamadır**. Sağdaki sayı alt düğüm sayısı; renkli bağlantılar o konuda çalışan **takımlardır**.",
       target: tree,
       click: false,
     });
@@ -83,13 +83,13 @@ export default {
       ...clip,
       id: "veri-ekle",
       title: "Alt düğüm ekle",
-      text: "Satırdaki **+** o birimin altına yeni bir düğüm ekler. **Etkinlik Planlama**'nın altına yeni bir görev ekleyelim.",
+      text: "Satırdaki **+** o konunun altına yeni bir düğüm ekler. **Etkinlik Planlama**'nın altına yeni bir görev ekleyelim.",
       target: plus,
       act: () => plus.click(),
     });
     const form = page.locator("li").filter({ has: plus }).locator("form");
     await form.getByPlaceholder("alt düğüm adı").fill(NEW_UNIT);
-    await form.getByPlaceholder("açıklama (isteğe bağlı)").fill("Sponsor adaylarının ve etkinlik ödüllerinin planlandığı görev.");
+    await form.getByRole("textbox", { name: "Açıklama", exact: true }).fill("Sponsor adaylarının ve etkinlik ödüllerinin planlandığı görev.");
     await R.step(page, {
       ...clip,
       id: "veri-ekle-form",
@@ -103,8 +103,8 @@ export default {
     await R.step(page, {
       ...clip,
       id: "veri-ekle-sonuc",
-      title: "Yeni birim ağaçta",
-      text: "Yeni düğüm kardeşlerinin sonuna eklendi. Bu andan itibaren **Yeni kayıt** penceresinde ve kayıt sayfasında **Birim** listesinde seçilebilir.",
+      title: "Yeni konu ağaçta",
+      text: "Yeni düğüm kardeşlerinin sonuna eklendi. Bu andan itibaren **Yeni kayıt** penceresinde ve kayıt sayfasında **Konu** listesinde seçilebilir.",
       target: fresh.first(),
       click: false,
     });
@@ -115,7 +115,7 @@ export default {
       ...clip,
       id: "veri-pasif",
       title: "Silme yerine pasifleştir",
-      text: "Artık kullanılmayan bir birimi **silme**, **pasifleştir**. Geçmiş kayıtlar adını göstermeye devam eder; yeni kayıt ve listelerde çıkmaz. İstersen **Yeniden aç** ile geri getirirsin.",
+      text: "Artık kullanılmayan bir konuyu **silme**, **pasifleştir**. Geçmiş kayıtlar adını göstermeye devam eder; yeni kayıt ve listelerde çıkmaz. İstersen **Yeniden aç** ile geri getirirsin.",
       target: off,
       act: () => off.click(),
     });

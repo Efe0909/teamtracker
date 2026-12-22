@@ -4,6 +4,7 @@ import { HOSTS } from "../lib.mjs";
 import { btn, cls, nav, opt, pop, tab } from "../ui.mjs";
 
 const NEW_NAME = "Deniz Yalçın";
+const RENAMED_NAME = "Deniz Yalçın Kaya";
 
 export default {
   id: "yonetim",
@@ -26,7 +27,7 @@ export default {
     await R.step(page, {
       id: "yon-genel",
       title: "Üç bölüm",
-      text: "**Kişiler ve roller** kullanıcıları ve yetki demetlerini, **Aktivite** kimin ne kadar uğradığını, **Kalite kapısı** (yalnız yönetici) metin kontrolü sorularını yönetir.",
+      text: "**Kişiler ve roller** kullanıcıları ve yetki demetlerini, **Aktivite** kimin ne kadar uğradığını, **Veri işleme ve LLM** modelleri, görevleri, maliyeti ve kalite sorularını yönetir. `manage_users` ve `manage_llm` ayrı sekmeleri açar.",
       target: page.getByRole("tablist", { name: "Yönetim bölümü" }),
       click: false,
     });
@@ -73,14 +74,14 @@ export default {
     await R.step(page, {
       id: "yon-rol-sec",
       title: "Tasarım rolünü seç",
-      text: "Beş rol var: Birim Editörü, Etkinlik Koordinatörü, Liste Yöneticisi, Maliye, Tasarım. Rolün kapsamları sahiplerine **anında** yansır.",
+      text: "Beş rol var: Birim Editörü, Etkinlik Koordinatörü, Liste Yöneticisi, Maliye, Tasarım. Rol seçimi taslaktadır; **Kaydet** ile kişiye uygulanır.",
       target: opt(page, /Tasarım/),
       act: () => opt(page, /Tasarım/).click(),
     });
     await R.step(page, {
       id: "yon-rol-sonuc",
-      title: "Rol atandı",
-      text: "Satırda rol rozeti göründü (✕ ile geri alınır). Kişi **Ekip** sayfasında bu rozetle görünür; rolün kapsamları üstteki rozetlerde ayrıca listelenmez.",
+      title: "Rol taslakta",
+      text: "Taslakta rol rozeti göründü (✕ ile kaldırılır). Kaydettikten sonra kişi **Ekip** sayfasında bu rozetle görünür; rolün kapsamları üstteki rozetlerde ayrıca listelenmez.",
       target: row.first(),
       click: false,
     });
@@ -96,7 +97,7 @@ export default {
     await R.step(page, {
       id: "yon-kapsam-liste",
       title: "Kapsamlar ve anlamları",
-      text: "**manage_events** etkinlikleri yönetir, **manage_purchases** satın alımları, **edit_nodes** birim ağacını, **manage_teams** takımları, **manage_users** kullanıcıları. Seçince kapsam hemen verilir; **Esc** ile vazgeç.",
+      text: "**manage_events** etkinlikleri yönetir, **manage_purchases** satın alımları, **edit_nodes** konu ağacını, **manage_teams** takımları, **manage_users** kullanıcıları. Seçim taslağa eklenir; **Esc** ile vazgeç.",
       target: pop(page),
       click: false,
     });
@@ -106,14 +107,14 @@ export default {
     await R.step(page, {
       id: "yon-dal",
       title: "Dal izni: yapıyı nerede değiştirebilir?",
-      text: "**Dal izni**, birim ağacında bir dalı kişiye (ya da role) açar. Birim ağacını değiştirme gibi yapı yetkileri yalnızca izinli dalda ve altında geçer; kayıt düzenleme yetkisi de bu dallardaki kayıtlara uzanır.",
+      text: "**Dal izni**, konu ağacında bir dalı kişiye (ya da role) açar. Konu ağacını değiştirme gibi yapı yetkileri yalnızca izinli dalda ve altında geçer; kayıt düzenleme yetkisi de bu dallardaki kayıtlara uzanır.",
       target: branch,
       act: () => branch.click(),
     });
     await R.step(page, {
       id: "yon-dal-agac",
       title: "Ağaçtan dalı seç",
-      text: "Birim ağacı açılır; **Etkinlik Planlama** gibi bir dal seçtiğinde kişi o dalın altındaki birimlerde yetkili olur.",
+      text: "Konu ağacı açılır; **Etkinlik Planlama** gibi bir dal seçtiğinde kişi o dalın altındaki konularda yetkili olur.",
       target: pop(page),
       click: false,
     });
@@ -128,10 +129,18 @@ export default {
       click: false,
     });
 
+    await row.first().getByRole("textbox", { name: `${NEW_NAME} adı`, exact: true }).fill(RENAMED_NAME);
+    await R.step(page, {
+      id: "yon-taslak-kaydet", title: "Taslağı kaydet",
+      text: "Ad, rol, kapsam ve dal izinleri **Kaydet**'e kadar taslaktır. **Vazgeç** taslağı atar. Ad düzenleme `edit_user_names` ya da yönetici yetkisi ister.",
+      target: row.first().getByRole("button", { name: "Kaydet", exact: true }),
+      act: () => row.first().getByRole("button", { name: "Kaydet", exact: true }).click(),
+    });
+
     // --- toplu islem --------------------------------------------------------
     const pick = (n) => page.getByRole("checkbox", { name: `${n} seç` });
     await pick("Burak Kaya").check();
-    await pick(NEW_NAME).check();
+    await pick(RENAMED_NAME).check();
     await page.evaluate(() => document.querySelector('[role="region"][aria-label="Toplu işlemler"]')?.scrollIntoView({ block: "start" }));
     await R.step(page, {
       id: "yon-toplu",

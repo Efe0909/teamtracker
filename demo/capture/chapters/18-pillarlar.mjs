@@ -8,7 +8,7 @@ export default {
   title: "Pillar'lar: kesişen sorumluluklar",
   persona: "Kaan Demir",
   role: "Etkinlik koordinatörü",
-  intro: "Bazı işler tek bir birime sığmaz: atölye güvenliği ya da sürdürülebilirlik gibi. Kaan bu kesişen alanları Pillar'lar sayfasından izliyor.",
+  intro: "Bazı işler tek bir konuya sığmaz: atölye güvenliği ya da sürdürülebilirlik gibi. Kaan bu kesişen alanları Pillar'lar sayfasından izliyor.",
 
   async run({ R, open }) {
     const { page } = await open("Kaan Demir");
@@ -17,7 +17,7 @@ export default {
     await R.step(page, {
       id: "pillar-ac",
       title: "Pillar'lar'ı aç",
-      text: "Kenar çubuğundan **Pillar'lar**'a tıkla. Pillar, birimlerden bağımsız bir **sorumluluk alanıdır**: bir kayıt hem bir birimde (ne işi) hem de bir pillar'da (hangi alan) durabilir.",
+      text: "Kenar çubuğundan **Pillar'lar**'a tıkla. Pillar, konulardan bağımsız bir **sorumluluk alanıdır**: bir kayıt hem bir konuda (ne işi) hem de bir pillar'da (hangi alan) durabilir.",
       target: nav(page, "Pillar'lar"),
       act: () => nav(page, "Pillar'lar").click(),
     });
@@ -41,7 +41,7 @@ export default {
     await R.step(page, {
       id: "pillar-sayfa",
       title: "Pillar sayfası",
-      text: "**Üyeler**, bu pillar'a bağlı **kayıtlar** (birimi ne olursa olsun), ileride gösterge panelleri için ayrılmış **Göstergeler** alanı ve sağda **pillar sohbeti**. Kayıtlara pillar bağlamak için kayıt sayfasındaki **Pillar** satırı kullanılır.",
+      text: "**Üyeler**, bu pillar'a bağlı **kayıtlar** (konusu ne olursa olsun), ileride gösterge panelleri için ayrılmış **Göstergeler** alanı ve sağda **pillar sohbeti**. Kayıtlara pillar bağlamak için kayıt sayfasındaki **Pillar** satırı kullanılır.",
       target: [
         { t: page.locator('section[aria-labelledby="w-members"]'), label: "Üyeler" },
         { t: page.locator('section[aria-labelledby="w-records"]'), label: "Bağlı kayıtlar" },

@@ -17,7 +17,7 @@ export default {
     await R.step(page, {
       id: "takim-ac",
       title: "Takımlar'ı aç",
-      text: "Kenar çubuğundan **Takımlar**'a tıkla. Takım, birlikte çalışan insanlardır; ağaçtaki birimlerden bağımsızdır.",
+      text: "Kenar çubuğundan **Takımlar**'a tıkla. Takım, birlikte çalışan insanlardır; ağaçtaki konulardan bağımsızdır.",
       target: nav(page, "Takımlar"),
       act: () => nav(page, "Takımlar").click(),
     });
@@ -26,7 +26,7 @@ export default {
     await R.step(page, {
       id: "takim-liste",
       title: "Her takım bir kart",
-      text: "Kartta takımın **adı**, **açıklaması**, çalıştığı **birimler**, **üyeleri** ve **açık kayıt** sayısı var. Üyesi olduğun takımlar önde ve **Üyesin** rozetiyle işaretli.",
+      text: "Kartta takımın **adı**, **açıklaması**, çalıştığı **konular**, **üyeleri** ve **açık kayıt** sayısı var. Üyesi olduğun takımlar önde ve **Üyesin** rozetiyle işaretli.",
       target: grid,
       click: false,
     });
@@ -44,10 +44,10 @@ export default {
     await R.step(page, {
       id: "takim-genel",
       title: "Takım sayfasının dört bölümü",
-      text: "Solda **Üyeler** (rolleriyle), **Çalıştığı birimler** ve takımın **Kayıtlar**'ı, sağda **Takım duvarı**. Her bölümün başlığına tıklarsan katlanır; katlama cihazında hatırlanır.",
+      text: "Solda **Üyeler** (rolleriyle), **Çalıştığı konular** ve takımın **Kayıtlar**'ı, sağda **Takım duvarı**. Her bölümün başlığına tıklarsan katlanır; katlama cihazında hatırlanır.",
       target: [
         { t: page.locator('section[aria-labelledby="w-members"]'), label: "Üyeler" },
-        { t: page.locator('section[aria-labelledby="w-nodes"]'), label: "Birimler" },
+        { t: page.locator('section[aria-labelledby="w-nodes"]'), label: "Konular" },
         { t: page.locator('section[aria-labelledby="w-records"]'), label: "Kayıtlar" },
         { t: page.getByRole("complementary", { name: "Takım duvarı" }), label: "Takım duvarı" },
       ],

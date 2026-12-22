@@ -1,140 +1,55 @@
-// Bolum 13: satin alimlar widget'i — surec adimlari, tedarikci, yeni malzeme. Kisi: Elif (maliye).
-
 import { HOSTS } from "../lib.mjs";
-import { cls, menuItem, pickDay } from "../ui.mjs";
-
-const EVENT = "Arduino ile Akıllı Ev Atölyesi";
+import { btn, dlg } from "../ui.mjs";
 
 export default {
-  id: "satin-alim",
-  title: "Satın alımlar: malzemeyi takip et",
-  persona: "Elif Şahin",
-  role: "Bütçe ve satın alma",
-  intro: "Atölyeye iki hafta kala Elif malzeme listesini takip ediyor: hangisi onaylandı, hangisinin tedarikçisi yok, kritik olan ne bekliyor?",
-
+  id: "satin-alim", title: "Satın alımlar: pano, teklif ve sponsor",
+  persona: "Elif Şahin", role: "Maliye",
+  intro: "Elif atölyenin ihtiyaçlarını, bütçesini ve tekliflerini tek panoda karşılaştırıyor.",
   async run({ R, open }) {
     const { page } = await open("Elif Şahin");
     await page.goto(`${HOSTS.dashboard}/events`, { waitUntil: "networkidle" });
-    await page.locator("table").getByRole("link", { name: EVENT }).click();
-    await page.waitForURL(/\/events\/[0-9a-f-]{36}/);
-
-    const card = page.getByText("Satın alımlar", { exact: true }).first().locator("xpath=ancestor::div[contains(@class,'cardHover')]");
-    await card.scrollIntoViewIfNeeded();
-    const row = (name) => card.locator("li").filter({ hasText: name }).first();
-
-    await R.step(page, {
-      id: "satin-genel",
-      title: "Satın alımlar widget'ı",
-      text: "Etkinliğin malzeme ve hizmet listesi burada tutulur. Her satırda **önem**, **ad**, **tür** (sarf / alet / hizmet), süreç **noktaları**, **en iyi fiyat** ve en yakın **varış tarihi** görünür. **Zaten var** işaretli malzemeler en alta iner.",
-      target: card,
-      click: false,
-    });
-
-    await R.step(page, {
-      id: "satin-saglik",
-      title: "Başlıktaki renkli nokta genel durumu söyler",
-      text: "Nokta, “gerekli” diye işaretlenmiş malzemelerin onay durumunu özetler: **yeşil** hepsi onaylı, **turuncu** onay bekleyen var, **kırmızı** kritik bir malzeme bekliyor. Şu an kırmızı: röle modülü gelmeden atölye testi yapılamaz.",
-      target: cls(card, "mHealth"),
-      click: false,
-    });
-
-    // --- adim ilerlet -------------------------------------------------------
-    const relay = row("Röle modülü");
-    const dots = relay.getByRole("group").getByRole("button");
-    await R.step(page, {
-      id: "satin-adim",
-      title: "Süreç adımlarını noktalarla ilerlet",
-      text: "Her malzemenin adımları var: **Gerekli mi?** → **Tedarikçi bulundu** → **Onaylandı** (sponsorlu olanlara **Sponsor** adımı da eklenir). Röle modülü tedarikçisi bulundu: ikinci noktaya bas.",
-      target: dots.nth(1),
-      act: () => dots.nth(1).click(),
-    });
-    await R.step(page, {
-      id: "satin-adim-onay",
-      title: "Sipariş onaylanınca son noktaya bas",
-      text: "Onay gelince üçüncü noktaya bas; önceki adımlar da tamamlanmış sayılır. Dolu bir noktaya basmak o adımı ve sonrasını geri alır.",
-      target: dots.nth(2),
-      act: () => dots.nth(2).click(),
-    });
-    await R.step(page, {
-      id: "satin-adim-sonuc",
-      title: "Kritik engel kalktı",
-      text: "Başlıktaki nokta kırmızıdan **turuncuya** döndü: artık kritik bekleyen yok, ama onay bekleyen başka malzemeler var.",
-      target: [cls(card, "mHealth"), relay],
-      click: false,
-    });
-
-    // --- tedarikci ----------------------------------------------------------
-    const uno = row("Arduino Uno R3");
-    await R.step(page, {
-      id: "satin-detay",
-      title: "Satıra tıklayıp tedarikçileri gör",
-      text: "Satırın solundaki oka tıklayınca tedarikçi tablosu açılır: bağlantı ya da telefon, fiyat ve varış tarihi. En ucuz teklif vurgulanır; tablo başlıklarına tıklayarak sıralayabilirsin.",
-      target: uno.locator('[class*="mToggle"]'),
-      act: () => uno.locator('[class*="mToggle"]').click(),
-    });
-    await R.step(page, {
-      id: "satin-detay-tablo",
-      title: "Teklifleri kıyasla",
-      text: "Üç tedarikçi var; en düşük fiyatlı olan satır vurgulu. Satırın başlığındaki fiyat ve tarih bu tablodan **otomatik** hesaplanır, elle girilmez.",
-      target: uno.locator('[class*="mDetail"]'),
-      click: false,
-    });
-
-    const form = uno.locator("form");
-    await form.getByLabel("Tedarikçi", { exact: true }).fill("https://www.robotistan.example/arduino-uno-r3");
-    await form.getByLabel("Fiyat", { exact: true }).fill("4290");
-    await form.getByRole("button", { name: /^Varış tarihi:/ }).click();
-    await pickDay(page, 6);
-    await R.step(page, {
-      id: "satin-tedarikci",
-      title: "Yeni teklif ekle",
-      text: "Bağlantıyı (ya da telefon numarasını) yaz, fiyat ve varış tarihini gir, **+ Tedarikçi**'ye bas. Eksik tarih ya da fiyat bırakılabilir.",
-      target: form,
-      act: () => form.getByRole("button", { name: /Tedarikçi$/ }).click(),
-    });
-    await R.step(page, {
-      id: "satin-tedarikci-sonuc",
-      title: "En iyi fiyat güncellendi",
-      text: "Yeni teklif tabloya girdi ve daha ucuz olduğu için **vurgulandı**; satır başlığındaki fiyat da 4.290,00 ₺ oldu.",
-      target: [uno.locator('[class*="mDetail"]'), uno.locator('[class*="mPrice"]')],
-      click: false,
-    });
-
-    // --- yeni malzeme -------------------------------------------------------
-    const input = card.getByLabel("Yeni malzeme");
-    await input.fill("Havya ucu seti (10 adet)");
-    const addBtn = card.locator("form").last().getByRole("button", { name: /Ekle/ });
-    await R.step(page, {
-      id: "satin-ekle",
-      title: "Listeye yeni malzeme ekle",
-      text: "Listenin altındaki kutuya malzeme ya da hizmet adını yaz, **Ekle**'ye bas. Yeni malzeme ilk adımda başlar; sonra noktalarla ilerletirsin.",
-      target: [input, addBtn],
-      act: () => addBtn.click(),
-    });
-    const fresh = row("Havya ucu seti");
-    await fresh.waitFor();
-
-    const more = fresh.getByRole("button", { name: /seçenekleri$/ });
-    await R.step(page, {
-      id: "satin-menu",
-      title: "Satırın ⋯ menüsü",
-      text: "Menüde üç şey var: **Zaten var olarak işaretle** (stokta olan malzeme sona iner, süreç adımları kalkar), **Sponsorlu (adım ekle)** ve **Sil**.",
-      target: more,
-      act: () => more.click(),
-    });
-    await R.step(page, {
-      id: "satin-menu-ac",
-      title: "Sponsorlu malzemeye ek adım",
-      text: "**Sponsorlu** seçilirse süreç dört adıma çıkar: sponsor onayı da beklenir (DHT22 sensörü gibi). Sponsor çıkarsa menüden adımı kaldırırsın.",
-      target: menuItem(page, /Sponsorlu/),
-      act: () => menuItem(page, /Sponsorlu/).click(),
-    });
-    await R.step(page, {
-      id: "satin-menu-sonuc",
-      title: "Dört adımlı süreç",
-      text: "Satırda artık dört nokta var: Gerekli mi? → Tedarikçi bulundu → Sponsor → Onaylandı.",
-      target: fresh,
-      click: false,
-    });
+    await page.getByRole("link", { name: "Arduino ile Akıllı Ev Atölyesi", exact: true }).first().click();
+    const card = page.locator('[class*="card"]').filter({ has: page.getByText("Satın alımlar", { exact: true }) }).first();
+    await R.step(page, { id: "purchase-pano", title: "Üç sütunlu pano",
+      text: "**Planlanan**, **Tedarikçi aranıyor** ve **Onaylandı** sütunları işin durumunu gösterir. Kartı sürükleyebilir veya ayrıntıda adım seçebilirsin. **Sponsor** ayrı bir istek şerididir.",
+      target: card, click: false });
+    const item = page.getByRole("button", { name: /Arduino.*ayrıntıyı aç/ }).first();
+    await R.step(page, { id: "purchase-detay-ac", title: "Kalemin ayrıntısını aç", text: "Kartı aç: adet, bütçe, süreç, teslim ve teklifler aynı pencerededir.", target: item, act: () => item.click() });
+    const d = dlg(page, "Malzeme");
+    await R.step(page, { id: "purchase-butce", title: "Adet ve bütçe",
+      text: "Adet girilince teklifin **birim fiyatı** hesaplanır. **Bütçe** yazmak `manage_budgets` ister; teklifler bütçe aşımını ve etkinlikten önce varışını gösterir.",
+      target: [d.getByLabel("Adet", { exact: true }), d.getByLabel("Bütçe ₺", { exact: true })], click: false });
+    const approved = d.getByRole("button", { name: /^Onaylandı/ });
+    if (await approved.getAttribute("aria-pressed") === "true") await approved.click();
+    await R.step(page, { id: "purchase-onay", title: "Onayla ve teslimi işaretle",
+      text: "**Onaylandı** tedarik onayıdır. **Teslim edildi** ayrı işarettir. Maliye incelemesindeki satın alındı işareti tedarik alanlarını kilitler.",
+      target: d.getByRole("button", { name: /^Onaylandı/ }), act: () => d.getByRole("button", { name: /^Onaylandı/ }).click() });
+    await R.step(page, { id: "purchase-teslim", title: "Teslim edildi",
+      text: "Onaylanan ve elde olmayan kalemin teslimini işaretle. Panoda kamyon simgesi görünür.",
+      target: d.getByRole("button", { name: /^Teslim edildi/ }), act: () => d.getByRole("button", { name: /^Teslim edildi/ }).click() });
+    await R.step(page, { id: "purchase-teklifler", title: "Teklifleri karşılaştır",
+      text: "Bağlantı veya telefon teklifi eklenir. Toplam fiyat, birim fiyat ve varış günü karşılaştırılır; en ucuz teklif otomatik seçilmez, **Bunu seç** son kararı verir.",
+      target: d.locator("form").last(), click: false });
+    await d.getByRole("button", { name: "Telefon", exact: true }).click();
+    await d.getByLabel("Telefon", { exact: true }).fill("0555 000 09 09");
+    await d.getByLabel("İsim", { exact: true }).fill("Demo Elektronik");
+    await d.getByLabel("Toplam fiyat ₺", { exact: true }).fill("3900");
+    await R.step(page, { id: "purchase-telefon", title: "Telefon teklifi ekle", text: "Firma adı ve telefonla alınan teklif de bağlantı teklifiyle aynı listede tutulur.", target: d.locator("form").last(), act: () => btn(d, "Teklif ekle").click() });
+    await d.getByRole("button", { name: "Kapat", exact: true }).click();
+    await page.getByRole("button", { name: /DHT22.*ayrıntıyı aç/ }).first().click();
+    const sponsor = dlg(page, "Malzeme");
+    await R.step(page, { id: "purchase-sponsor", title: "Sponsor ayrı bir seçenek",
+      text: "**Sponsordan istendi** kalemi sütunundan taşımaz. Sponsorun karşılayacağı adet ve varış tarihi tekliflerle karşılaştırılır. Sponsor bir süreç adımı değildir.",
+      target: sponsor, click: false });
+    await sponsor.getByRole("button", { name: "Kapat", exact: true }).click();
+    await R.step(page, { id: "purchase-liste", title: "Liste görünümüne geç", text: "**Liste** aynı kalemleri satırlarla gösterir; satır da aynı ayrıntıyı açar.", target: page.getByRole("tab", { name: "Liste", exact: true }), act: () => page.getByRole("tab", { name: "Liste", exact: true }).click() });
+    const excel = page.getByRole("link", { name: "Excel", exact: true });
+    await R.step(page, { id: "purchase-excel", title: "Excel dökümü indir", text: "Onaylı ve teslim edilen kalemleri **Excel** olarak indir.", target: excel, act: async () => { const [download] = await Promise.all([page.waitForEvent("download"), excel.click()]); if (await download.failure()) throw new Error("Excel indirilemedi"); } });
+    await page.getByRole("tab", { name: "Pano", exact: true }).click();
+    await R.step(page, { id: "purchase-oneri", title: "Yapay zekâdan öneri al", text: "Satın alım ve üretken yapay zekâ yetkileri varsa etkinliğe uygun öneriler istenir. Her parti bir model çağrısıdır.", target: btn(page, "Yapay zekâdan öneri al"), act: () => btn(page, "Yapay zekâdan öneri al").click() });
+    const ghost = page.getByRole("group", { name: "Öneri: Servo motor", exact: true });
+    await ghost.waitFor();
+    await R.step(page, { id: "purchase-oneri-kabul", title: "Öneriyi kaleme dönüştür", text: "Silik kart **✓** ile gerçek kalem olur. Öneri ve karar kaydedilir; kabul edilen kalemin kaynağı öneridir.", target: ghost, act: () => btn(page, "Kabul et: Servo motor").click() });
+    await R.step(page, { id: "purchase-oneri-ret", title: "Gereksiz öneriyi reddet", text: "**✕** öneriyi kaldırır. Üçlü karara bağlanınca sıradakiler görünür; yeni parti yalnız sen istediğinde çağrılır.", target: page.getByRole("group", { name: "Öneri: Havya istasyonu", exact: true }), act: () => btn(page, "Reddet: Havya istasyonu").click() });
   },
 };
